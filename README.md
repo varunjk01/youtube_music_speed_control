@@ -37,7 +37,7 @@ A premium Chrome extension designed to enhance the **YouTube Music** website (`m
 
 1. Clone or download this repository:
    ```bash
-   git clone git@github.com:god-of-rta/yt-music-speed-control.git
+   git clone git@github.com:god-of-rta/youtube_music_speed_control.git
    ```
 2. Open your browser and navigate to the extensions page:
    - **Chrome**: `chrome://extensions/`
