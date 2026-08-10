@@ -1,49 +1,146 @@
-# YT Music Speed Controller & Smart Controls (Manifest V3)
+# YT Music Speed Controller & Smart Controls
 
-A premium Chrome extension designed to enhance the **YouTube Music** website (`music.youtube.com`) with granular playback controls, ad skipping, custom playlist filtering, and blocklists. It features a beautiful design with glassmorphism, micro-animations, and full Manifest V3 compatibility.
-
----
-
-## Key Features
-
-1. **Granular Playback Speed Control**:
-   - **Integrated Inline UI**: Injects a speed indicator button (e.g. `1.00x`) next to the volume slider in the player control bar. Clicking it opens a preset speed dropdown.
-   - **Slider & Presets**: Adjust speeds from `0.25x` to `4.00x` in fine `0.05x` increments using the slider, or tap quick preset buttons (`0.5x`, `0.75x`, `Normal`, `1.25x`, `1.5x`, `1.75x`, `2.0x`, `2.5x`, `3.0x`) in the extension popup.
-   - **Smart Persistence**: Choose to remember your playback speed globally or link custom speeds to specific tracks so it remembers your preference for each song.
-
-2. **Auto-Skip Ads**:
-   - **Speed Zoom & Mute**: Instantly detects advertisements, mutes the audio, and speeds up playback to `16.0x` to fast-forward through ads in a split second.
-   - **Native Button Clicker**: Automatically clicks skip-ad buttons as soon as they appear.
-   - **Settings Restoration**: Instantly restores the track's normal speed and unmutes after the ad completes.
-
-3. **Auto-Skip Filters (Blocklist)**:
-   - **Keyword Filter**: Block specific tracks or artists by entering keywords in the popup blocklist manager.
-   - **Automatic Skips**: When a song matches your blocklist keywords, the extension programmatically skips to the next track instantly.
-
-4. **Playlist Search Bar**:
-   - **Inline Filtering**: Injects a custom search bar at the top of playlists/albums.
-   - **Instant Search**: Type to instantly filter tracks by title or artist, hiding non-matching entries and updating track count labels in real-time.
+> A premium Chrome extension for [YouTube Music](https://music.youtube.com) — granular playback speed control with per-song memory, automatic ad-skipping, playlist search, and a song blocklist. Built with Manifest V3.
 
 ---
 
-## Design & Aesthetics
+## Features
 
-- **Dark Premium Mode**: Styled with HSL tailored color schemes, glassmorphic dropdowns, and borders to blend perfectly into the native YouTube Music theme.
-- **Smooth Animations**: High-quality micro-animations for tabs, active preset states, sliders, and audio-bouncing bars for the "Now Playing" track card.
+### 🎚️ Granular Playback Speed Control
+- **Inline Speed Button** — injects a `1.00x` button next to the volume slider in the player bar. Click to open a speed dropdown without ever leaving the page.
+- **Slider + Presets** — adjust speed from `0.25x` to `4.00x` in `0.05x` increments via the slider, or tap quick preset buttons (`0.5x`, `0.75x`, `Normal`, `1.25x`, `1.5x`, `1.75x`, `2.0x`, `2.5x`, `3.0x`).
+- **Popup Dashboard** — a polished extension popup with the same controls, a live "Now Playing" card with album art, animated bars, and a full settings panel.
+
+### 🧠 Smart Speed Memory
+- **Per-Song Mode** *(default)* — remembers a custom playback speed for each individual track. The next time you play that song, it automatically restores your preferred speed.
+- **Global Lock Mode** — locks one speed across all songs. Useful for podcasts or audiobooks where you always want `1.5x` regardless of track.
+- **Stable Key Matching** — song identity is derived from a normalized key (`Title - Primary Artist`) that strips extra YouTube Music byline metadata (e.g. `• Album`, `• Year`) to ensure saved speeds are reliably matched on every visit.
+
+### ⚡ Auto-Skip Ads
+- Instantly detects YouTube Music ads, **mutes audio** and **ramps playback to 16x** to blast through them in milliseconds.
+- Automatically clicks native **Skip Ad** buttons as soon as they appear.
+- Fully restores your track's speed and volume the moment the ad ends.
+
+### 🚫 Auto-Skip Filters (Blocklist)
+- Add keyword filters (artist or song name) in the **Enhancements** tab of the popup.
+- Any song matching a keyword is **automatically skipped** to the next track the moment it starts playing.
+- Manage tags visually — add with Enter or the Add button, remove with a single click.
+
+### 🔍 Playlist Search Bar
+- Injects a live **search bar** at the top of any playlist or album page.
+- Type to instantly filter tracks by title or artist — non-matching rows are hidden and the track count updates in real-time.
 
 ---
 
-## Installation Guide (Chrome / Edge / Brave / Opera)
+## Design
 
-1. Clone or download this repository:
+- **Dark Premium Theme** — HSL-tuned color palette with glassmorphic dropdowns that blend seamlessly into the native YouTube Music UI.
+- **Micro-animations** — smooth transitions on tabs, preset buttons, sliders, and animated audio-bouncing bars on the Now Playing card.
+- **Non-intrusive** — all injected UI elements match YTM's design language and are cleaned up if the player reloads.
+
+---
+
+## Project Structure
+
+```
+youtube_music_speed_control/
+├── manifest.json               # Manifest V3 extension config
+├── icons/
+│   ├── icon16.png
+│   ├── icon48.png
+│   └── icon128.png
+├── content/
+│   ├── content.js              # Core logic: speed control, ad-skip, playlist search
+│   └── content.css             # Injected styles for inline UI elements
+└── popup/
+    ├── popup.html              # Extension popup markup
+    ├── popup.js                # Popup logic: settings, polling, speed dispatch
+    └── popup.css               # Popup styles
+```
+
+---
+
+## Installation (Chrome / Edge / Brave / Opera)
+
+1. **Clone the repository:**
    ```bash
    git clone git@github.com:god-of-rta/youtube_music_speed_control.git
    ```
-2. Open your browser and navigate to the extensions page:
-   - **Chrome**: `chrome://extensions/`
-   - **Brave**: `brave://extensions/`
-   - **Edge**: `edge://extensions/`
-3. Toggle the **Developer mode** switch in the top-right corner to **ON**.
-4. In the top-left corner, click **Load unpacked**.
-5. Select the folder containing these files.
-6. Open [music.youtube.com](https://music.youtube.com) and start enjoying the smart controls!
+
+2. **Open the extensions page in your browser:**
+   | Browser | URL |
+   |---------|-----|
+   | Chrome  | `chrome://extensions/` |
+   | Brave   | `brave://extensions/` |
+   | Edge    | `edge://extensions/` |
+   | Opera   | `opera://extensions/` |
+
+3. **Enable Developer Mode** — toggle the switch in the top-right corner.
+
+4. **Click "Load unpacked"** — select the cloned folder.
+
+5. Open [music.youtube.com](https://music.youtube.com) and enjoy the controls!
+
+---
+
+## How It Works
+
+The extension runs two layers:
+
+| Layer | File | Responsibility |
+|-------|------|----------------|
+| **Content Script** | `content/content.js` | Polls the DOM every 1s to detect song changes, injects UI into the player bar, applies `video.playbackRate`, reads/writes `chrome.storage.local` |
+| **Popup** | `popup/popup.js` | Sends `chrome.tabs.sendMessage` to the content script to get status and dispatch speed changes; manages settings UI |
+
+**Per-song memory flow:**
+1. Song changes → content script builds a normalized `songKey` (`Title - Artist`)
+2. Reads `chrome.storage.local` for a saved speed under that key
+3. Applies the saved speed (or `1.00x` if none saved)
+4. When you change speed → saved immediately back to storage under the same key
+
+---
+
+## Changelog
+
+### v1.2.0 — Memory Bug Fixes
+- **Fixed**: Per-song speed memory was unreliable due to an unstable song key. YouTube Music's byline text can include extra metadata like `• Album • Year` that changes between page visits. The key is now normalized by stripping this suffix, ensuring the saved speed is always found on lookup.
+- **Fixed**: A race condition caused the content script to briefly apply `1.00x` (the default) before asynchronous `chrome.storage` reads completed. Speed is now applied exclusively after storage returns.
+- **Fixed**: The popup speed display could flash `1.00x` during the async storage window. The popup now waits for a `speedReady` signal from the content script before updating the UI.
+- **Fixed**: When both "per-song" and "global lock" modes were OFF, speed incorrectly reset to `1.00x` on every song change. It now preserves the last-used speed.
+
+### v1.0.0 — Initial Release
+- Playback speed control (inline + popup)
+- Per-song and global speed memory
+- Auto ad-skip (mute + 16x + skip button clicker)
+- Keyword-based auto-skip blocklist
+- Injected playlist search bar
+
+---
+
+## Roadmap
+
+| Feature | Description |
+|---------|-------------|
+| Song Speed Library | Dedicated tab listing all songs with saved speeds — view, edit, or delete individual entries |
+| Speed Profiles | Named presets (e.g. "Podcasts = 1.75x") that can be applied to entire playlists or genres |
+| Pitch Correction | Maintain original pitch when speed changes using Web Audio API |
+| Keyboard Shortcuts | Global hotkeys (`Alt+↑/↓`) to adjust speed without opening the popup |
+| Export / Import | Backup and restore all saved song speeds as a JSON file |
+| Stats Dashboard | Total playback time saved by running tracks at higher speeds |
+
+---
+
+## Permissions
+
+| Permission | Reason |
+|------------|--------|
+| `storage` | Persist playback speed preferences and blocklist |
+| `host_permissions: music.youtube.com` | Inject content script into YouTube Music pages only |
+
+No background service worker. No external network requests. All data stays local.
+
+---
+
+## License
+
+MIT

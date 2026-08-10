@@ -17,6 +17,9 @@
 
   let lastAdState = false;
 
+  // Flag: true once loadTrackSpeed() has completed for the current track
+  let speedReady = false;
+
   // Initialize
   loadSettingsAndSetup();
 
@@ -60,7 +63,7 @@
     setInterval(() => {
       const video = document.querySelector('video');
       const track = getTrackInfo();
-      const songKey = `${track.title} - ${track.artist}`;
+      const songKey = getSongKey(track);
 
       // Bind listeners if a new video element is detected
       if (video && video !== currentVideoElement) {
@@ -73,13 +76,15 @@
         // Bind event listeners
         video.addEventListener('ratechange', onRateChange);
         
-        // Apply Speed
-        applySpeed();
+        // NOTE: Do NOT call applySpeed() here directly — loadTrackSpeed (async)
+        // will apply the correct speed once storage is read. Calling it here
+        // would briefly force 1.00x before the stored speed is retrieved.
       }
 
       // Track active song change events (poller backup/fallback)
       if (track.title !== 'No song playing' && songKey !== playingSongKey) {
         playingSongKey = songKey;
+        speedReady = false; // Mark speed as not yet loaded for new track
         console.log(`[YT Speed Controller] Song transition detected (poller): ${songKey}`);
         
         // Trigger Auto-Skip blocklist check
@@ -87,12 +92,12 @@
           return; // Skip rest of setup if skipped
         }
 
-        // Load speed settings
+        // Load speed settings (calls applySpeed internally when done)
         loadTrackSpeed(songKey);
       }
 
       // Keep speed locked (overriding YouTube Music adjustments)
-      if (video && !isAdActive() && Math.abs(video.playbackRate - targetSpeed) > 0.01) {
+      if (video && !isAdActive() && speedReady && Math.abs(video.playbackRate - targetSpeed) > 0.01) {
         applySpeed();
       }
 
@@ -123,27 +128,34 @@
 
   // Load target playback speed for current song
   function loadTrackSpeed(songKey) {
-    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
+    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) {
+      speedReady = true;
+      return;
+    }
 
     chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'preferredSpeed', 'rememberSpeed'], (data) => {
       rememberSpeedPerSong = data.rememberSpeedPerSong !== false;
       rememberSpeedGlobally = data.rememberSpeed === true;
 
       if (rememberSpeedPerSong) {
+        // Per-song mode: load saved speed for this specific song
         const songSpeeds = data.songSpeeds || {};
         if (songSpeeds[songKey] !== undefined) {
           targetSpeed = parseFloat(songSpeeds[songKey]);
+          console.log(`[YT Speed Controller] Loaded per-song speed for "${songKey}": ${targetSpeed}x`);
         } else {
+          // No saved speed for this song — reset to 1.00
           targetSpeed = 1.00;
+          console.log(`[YT Speed Controller] No saved speed for "${songKey}", defaulting to 1.00x`);
         }
-      } else {
-        if (rememberSpeedGlobally && data.preferredSpeed !== undefined) {
-          targetSpeed = parseFloat(data.preferredSpeed);
-        } else {
-          targetSpeed = 1.00;
-        }
+      } else if (rememberSpeedGlobally && data.preferredSpeed !== undefined) {
+        // Global lock mode: use the globally locked speed
+        targetSpeed = parseFloat(data.preferredSpeed);
+        console.log(`[YT Speed Controller] Applying global locked speed: ${targetSpeed}x`);
       }
+      // If both modes are OFF, keep the current targetSpeed as-is (don't reset to 1.00)
 
+      speedReady = true;
       applySpeed();
       updateInjectedUI();
     });
@@ -451,17 +463,18 @@
     updateInjectedUI();
 
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds'], (data) => {
+      chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'rememberSpeed'], (data) => {
         const perSong = data.rememberSpeedPerSong !== false;
+        const globally = data.rememberSpeed === true;
         if (perSong) {
           const songSpeeds = data.songSpeeds || {};
           const track = getTrackInfo();
-          const songKey = `${track.title} - ${track.artist}`;
+          const songKey = getSongKey(track);
           if (track.title !== 'No song playing') {
             songSpeeds[songKey] = targetSpeed;
             chrome.storage.local.set({ songSpeeds: songSpeeds });
           }
-        } else {
+        } else if (globally) {
           chrome.storage.local.set({ preferredSpeed: targetSpeed });
         }
       });
@@ -546,6 +559,25 @@
     return { title, artist, artUrl, isPlaying };
   }
 
+  /**
+   * Build a stable, normalized song key from track info.
+   *
+   * YouTube Music's byline can contain extra metadata like "Artist • Album", 
+   * "Artist1, Artist2 • Year", etc. This makes the raw byline text an 
+   * unreliable key that differs across page loads.
+   *
+   * We normalize by taking only the text before the first "•" or "·" separator,
+   * giving us just the primary artist name.
+   */
+  function getSongKey(track) {
+    const title = track.title || 'Unknown';
+    // Take only the primary artist (part before the first bullet separator)
+    const primaryArtist = (track.artist || 'Unknown Artist')
+      .split(/\s*[•·]\s*/)[0]
+      .trim();
+    return `${title} - ${primaryArtist}`;
+  }
+
   // ==========================================================================
   // 8. Runtime Messaging listener (Coordinates with popup)
   // ==========================================================================
@@ -554,6 +586,7 @@
       if (message.action === 'GET_STATUS') {
         sendResponse({
           speed: targetSpeed,
+          speedReady: speedReady,
           trackInfo: getTrackInfo()
         });
       } else if (message.action === 'SET_SPEED') {
@@ -561,17 +594,18 @@
         applySpeed();
         updateInjectedUI();
         
-        chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds'], (data) => {
+        chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'rememberSpeed'], (data) => {
           const perSong = data.rememberSpeedPerSong !== false;
+          const globally = data.rememberSpeed === true;
           if (perSong) {
             const songSpeeds = data.songSpeeds || {};
             const track = getTrackInfo();
-            const songKey = `${track.title} - ${track.artist}`;
+            const songKey = getSongKey(track);
             if (track.title !== 'No song playing') {
               songSpeeds[songKey] = targetSpeed;
               chrome.storage.local.set({ songSpeeds: songSpeeds });
             }
-          } else {
+          } else if (globally) {
             chrome.storage.local.set({ preferredSpeed: targetSpeed });
           }
           sendResponse({ success: true, speed: targetSpeed });

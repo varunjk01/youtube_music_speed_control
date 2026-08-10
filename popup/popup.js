@@ -139,8 +139,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
       updateStatusUI('connected');
       
-      // Update Speed UI if coming from page and global lock is NOT active
-      if (response.speed && !rememberGloballyCheckbox.checked) {
+      // Update Speed UI only after content script has finished loading the
+      // stored speed (speedReady=true). This prevents the popup from briefly
+      // showing 1.00x during the async chrome.storage read window.
+      if (response.speed && response.speedReady && !rememberGloballyCheckbox.checked) {
         updateSpeedUI(response.speed, false);
       }
 
