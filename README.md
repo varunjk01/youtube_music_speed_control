@@ -64,7 +64,7 @@ youtube_music_speed_control/
 
 1. **Clone the repository:**
    ```bash
-   git clone git@github.com:god-of-rta/youtube_music_speed_control.git
+   git clone git@github.com:varunjk01/youtube_music_speed_control.git
    ```
 
 2. **Open the extensions page in your browser:**
