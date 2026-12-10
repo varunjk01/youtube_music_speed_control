@@ -16,9 +16,17 @@
   let injectionObserver = null;
 
   let lastAdState = false;
+  // Whether the video was already muted when the ad started, restored afterwards
+  let mutedBeforeAd = false;
 
   // Flag: true once loadTrackSpeed() has completed for the current track
   let speedReady = false;
+
+  // YouTube Music can update the title before the byline when a track changes,
+  // so a key read at that instant mixes the new title with the old artist.
+  // A detected change is committed only after the player bar has settled.
+  const SONG_CHANGE_SETTLE_MS = 400;
+  let songChangePending = false;
 
   // Initialize
   loadSettingsAndSetup();
@@ -52,18 +60,15 @@
     // A fast 500ms loop for responsive events (ads, transitions, and loops)
     setInterval(() => {
       const video = document.querySelector('video');
-      
-      // Handle Ads skipping (requires immediate reaction)
-      if (autoSkipAds) {
-        handleAds(video);
-      }
+
+      // Handle Ads skipping (requires immediate reaction). Called even when
+      // auto-skip is off so that disabling it mid-ad still restores audio/speed.
+      handleAds(video);
     }, 500);
 
     // A standard 1000ms loop for DOM injection, track change checks, and search filtering
     setInterval(() => {
       const video = document.querySelector('video');
-      const track = getTrackInfo();
-      const songKey = getSongKey(track);
 
       // Bind listeners if a new video element is detected
       if (video && video !== currentVideoElement) {
@@ -82,18 +87,11 @@
       }
 
       // Track active song change events (poller backup/fallback)
-      if (track.title !== 'No song playing' && songKey !== playingSongKey) {
-        playingSongKey = songKey;
+      const track = getTrackInfo();
+      if (!songChangePending && track.title !== 'No song playing' && getSongKey(track) !== playingSongKey) {
+        songChangePending = true;
         speedReady = false; // Mark speed as not yet loaded for new track
-        console.log(`[YT Speed Controller] Song transition detected (poller): ${songKey}`);
-        
-        // Trigger Auto-Skip blocklist check
-        if (checkAutoSkipBlocklist(track)) {
-          return; // Skip rest of setup if skipped
-        }
-
-        // Load speed settings (calls applySpeed internally when done)
-        loadTrackSpeed(songKey);
+        setTimeout(commitSongChange, SONG_CHANGE_SETTLE_MS);
       }
 
       // Keep speed locked (overriding YouTube Music adjustments)
@@ -107,6 +105,30 @@
       // Ensure newly loaded tracks in dynamic playlists are filtered
       keepPlaylistFiltered();
     }, 1000);
+  }
+
+  // Re-read the player bar once it has settled and commit the song change
+  function commitSongChange() {
+    songChangePending = false;
+    const track = getTrackInfo();
+    const songKey = getSongKey(track);
+
+    if (track.title === 'No song playing' || songKey === playingSongKey) {
+      // The change was transient: the previously loaded speed still applies
+      speedReady = playingSongKey !== '';
+      return;
+    }
+
+    playingSongKey = songKey;
+    console.log(`[YT Speed Controller] Song transition detected (poller): ${songKey}`);
+
+    // Trigger Auto-Skip blocklist check
+    checkAutoSkipBlocklist(track);
+
+    // Always load the speed, even after a skip attempt: if skipping failed
+    // (e.g. last track in the queue) this track still needs its speed, and
+    // if it succeeded the next track's load simply replaces it.
+    loadTrackSpeed(songKey);
   }
 
   // Native playback rate change interceptor
@@ -172,10 +194,13 @@
   function handleAds(video) {
     if (!video) return;
 
-    const adPlaying = isAdActive();
-    
+    const adPlaying = autoSkipAds && isAdActive();
+
     if (adPlaying) {
-      // 1. Mute ad audio instantly
+      // 1. Mute ad audio instantly, remembering the user's own mute state
+      if (!lastAdState) {
+        mutedBeforeAd = video.muted;
+      }
       video.muted = true;
       
       // 2. Maximize speed to zoom through ad
@@ -193,9 +218,10 @@
 
       lastAdState = true;
     } else if (lastAdState) {
-      // Restore normal playback state after ad terminates
+      // Restore normal playback state after the ad ends (or auto-skip is
+      // switched off mid-ad), keeping the mute state the user had before it
       console.log('[YT Speed Controller] Ad finished. Restoring track audio and speed.');
-      video.muted = false;
+      video.muted = mutedBeforeAd;
       video.playbackRate = targetSpeed;
       lastAdState = false;
     }
@@ -341,6 +367,7 @@
   // 7. Injected Buttons Setup (Player controls bar)
   // ==========================================================================
   function setupUIObservers() {
+    document.addEventListener('click', closeDropdownOnOutsideClick);
     injectSpeedController();
 
     if (injectionObserver) injectionObserver.disconnect();
@@ -448,13 +475,18 @@
       dropdown.classList.toggle('hidden');
     });
 
-    document.addEventListener('click', (e) => {
-      if (!speedContainer.contains(e.target)) {
-        dropdown.classList.add('hidden');
-      }
-    });
-
     updateInjectedUI();
+  }
+
+  // Close the dropdown on outside clicks. Registered once (in setupUIObservers)
+  // and looks the elements up by id, so re-injecting the button after YTM
+  // re-renders the player bar doesn't stack listeners holding stale nodes.
+  function closeDropdownOnOutsideClick(e) {
+    const container = document.getElementById('yt-speed-control-container');
+    const dropdown = document.getElementById('yt-speed-dropdown');
+    if (container && dropdown && !container.contains(e.target)) {
+      dropdown.classList.add('hidden');
+    }
   }
 
   function updatePlaybackSpeed(speed, closeDropdown = true) {
@@ -622,10 +654,10 @@
         }
         // Normalizer and Crossfade properties ignored in clean version
         
-        // Reload track speed based on updated settings
-        const track = getTrackInfo();
-        const songKey = `${track.title} - ${track.artist}`;
-        loadTrackSpeed(songKey);
+        // Reload track speed based on updated settings. Must use the same
+        // normalized key the speeds are saved under, or the lookup misses and
+        // the current song resets to 1.00x.
+        loadTrackSpeed(getSongKey(getTrackInfo()));
         
         sendResponse({ success: true });
       } else if (message.action === 'SET_SKIP_LIST') {

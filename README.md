@@ -55,7 +55,8 @@ youtube_music_speed_control/
 └── popup/
     ├── popup.html              # Extension popup markup
     ├── popup.js                # Popup logic: settings, polling, speed dispatch
-    └── popup.css               # Popup styles
+    ├── popup.css               # Popup styles
+    └── fonts/                  # Bundled Outfit font (SIL OFL 1.1)
 ```
 
 ---
@@ -101,6 +102,16 @@ The extension runs two layers:
 ---
 
 ## Changelog
+
+### v1.2.1 — Reliability Fixes
+- **Fixed**: Toggling any popup setting (even "Auto-Skip Ads") reset the current song to `1.00x` in per-song mode. The settings handler looked the speed up with the raw byline instead of the normalized song key.
+- **Fixed**: Auto-skip unmuted the player after every ad, even if you had muted it yourself. Your mute state from before the ad is now restored.
+- **Fixed**: Turning off auto-skip while an ad was playing left the audio muted. Audio and speed are now restored immediately.
+- **Fixed**: If a blocklisted track couldn't be skipped (e.g. last track in the queue), its speed was never loaded. Speed now loads either way.
+- **Fixed**: On track changes, YouTube Music can update the title before the artist, so a speed was briefly looked up (or saved) under a mixed-up key. Song changes are now confirmed once the player bar settles.
+- **Fixed**: Each re-injection of the speed button added another page-wide click listener. A single listener is now used.
+- **Fixed**: The popup loaded its font from Google Fonts. The font is now bundled, so the extension makes no external network requests.
+- **Fixed**: `manifest.json` version now matches the release (was still `1.0.0`).
 
 ### v1.2.0 — Memory Bug Fixes
 - **Fixed**: Per-song speed memory was unreliable due to an unstable song key. YouTube Music's byline text can include extra metadata like `• Album • Year` that changes between page visits. The key is now normalized by stripping this suffix, ensuring the saved speed is always found on lookup.

@@ -1,3 +1,13 @@
+/* Outfit (variable, 300-800), bundled locally so the popup makes no network requests.
+   Licensed under the SIL Open Font License 1.1, see fonts/OFL.txt */
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url('fonts/Outfit-latin.woff2') format('woff2');
+}
+
 :root {
   --bg-primary: #030303;
   --bg-secondary: #0f0f0f;
