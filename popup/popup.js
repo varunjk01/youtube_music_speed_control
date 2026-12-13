@@ -27,6 +27,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const skipTagsContainer = document.getElementById('skip-tags-container');
   const toastMessage = document.getElementById('toast-message');
 
+  // Saved Speeds Elements
+  const savedTitle = document.getElementById('saved-title');
+  const savedList = document.getElementById('saved-list');
+  const savedEmpty = document.getElementById('saved-empty');
+  const savedClearBtn = document.getElementById('saved-clear-btn');
+
   let activeTabId = null;
   let pollInterval = null;
   let skipList = [];
@@ -35,6 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTabs();
   checkConnection();
   loadSavedSettings();
+  initSavedSpeeds();
 
   // 1. Tab Navigation Setup
   function initTabs() {
@@ -328,6 +335,83 @@ document.addEventListener('DOMContentLoaded', () => {
         skipList: skipList
       });
     }
+  }
+
+  // ==========================================================================
+  // 8. Saved Song Speeds
+  // ==========================================================================
+  function initSavedSpeeds() {
+    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
+
+    chrome.storage.local.get(['songSpeeds'], (data) => renderSavedSpeeds(data.songSpeeds || {}));
+
+    // Covers removals made here as well as speeds saved while the popup is open.
+    // The content script listens for the same event to reset the playing song.
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.songSpeeds) {
+        renderSavedSpeeds(changes.songSpeeds.newValue || {});
+      }
+    });
+
+    savedClearBtn.addEventListener('click', handleClearSavedSpeeds);
+    savedClearBtn.addEventListener('blur', disarmClearButton);
+  }
+
+  function renderSavedSpeeds(songSpeeds) {
+    const songs = Object.keys(songSpeeds).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    savedTitle.textContent = songs.length ? `Saved song speeds (${songs.length})` : 'Saved song speeds';
+    savedClearBtn.hidden = songs.length === 0;
+    savedEmpty.hidden = songs.length > 0;
+
+    savedList.replaceChildren(...songs.map(song => {
+      const row = document.createElement('li');
+      row.className = 'saved-row';
+
+      const name = document.createElement('span');
+      name.className = 'saved-name';
+      name.textContent = song;
+      name.title = song;
+
+      const speed = document.createElement('span');
+      speed.className = 'saved-speed';
+      speed.textContent = `${parseFloat(songSpeeds[song]).toFixed(2)}x`;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'saved-remove-btn';
+      removeBtn.textContent = '×';
+      removeBtn.title = 'Remove saved speed';
+      removeBtn.setAttribute('aria-label', `Remove saved speed for ${song}`);
+      removeBtn.addEventListener('click', () => removeSavedSpeed(song));
+
+      row.append(name, speed, removeBtn);
+      return row;
+    }));
+  }
+
+  function removeSavedSpeed(song) {
+    // Re-read first so a speed saved since the last render isn't lost
+    chrome.storage.local.get(['songSpeeds'], (data) => {
+      const songSpeeds = data.songSpeeds || {};
+      delete songSpeeds[song];
+      chrome.storage.local.set({ songSpeeds: songSpeeds }, () => showToast('Saved speed removed'));
+    });
+  }
+
+  // Clearing can't be undone, so it takes a second click to confirm
+  function handleClearSavedSpeeds() {
+    if (!savedClearBtn.classList.contains('confirming')) {
+      savedClearBtn.classList.add('confirming');
+      savedClearBtn.textContent = 'Click again to clear';
+      return;
+    }
+    disarmClearButton();
+    chrome.storage.local.set({ songSpeeds: {} }, () => showToast('All saved speeds cleared'));
+  }
+
+  function disarmClearButton() {
+    savedClearBtn.classList.remove('confirming');
+    savedClearBtn.textContent = 'Clear all';
   }
 
   // Show a toast message success popup

@@ -29,8 +29,9 @@
 
     <!-- Tab Navigation -->
     <nav class="tab-navigation">
-      <button class="tab-btn active" data-tab="tab-speed">Speed Control</button>
+      <button class="tab-btn active" data-tab="tab-speed">Speed</button>
       <button class="tab-btn" data-tab="tab-enhancements">Enhancements</button>
+      <button class="tab-btn" data-tab="tab-saved">Saved</button>
     </nav>
 
     <!-- Content Area -->
@@ -153,6 +154,16 @@
         </div>
       </section>
 
+      <!-- Saved Speeds Tab -->
+      <section id="tab-saved" class="tab-pane">
+        <div class="saved-header">
+          <div class="settings-title" id="saved-title">Saved song speeds</div>
+          <button class="saved-clear-btn" id="saved-clear-btn" hidden>Clear all</button>
+        </div>
+        <ul class="saved-list" id="saved-list"></ul>
+        <p class="saved-empty" id="saved-empty">No saved speeds yet. Change the speed while a song plays and it will show up here.</p>
+      </section>
+
     </main>
 
     <!-- Toast message overlay -->
@@ -161,7 +172,7 @@
     <!-- Footer -->
     <footer class="app-footer">
       <a href="https://music.youtube.com" target="_blank" class="yt-link">Open YouTube Music</a>
-      <span class="version-text">v1.2.1</span>
+      <span class="version-text">v1.3.0</span>
     </footer>
   </div>
   <script src="popup.js"></script>

@@ -14,6 +14,7 @@
 ### 🧠 Smart Speed Memory
 - **Per-Song Mode** *(default)* — remembers a custom playback speed for each individual track. The next time you play that song, it automatically restores your preferred speed.
 - **Global Lock Mode** — locks one speed across all songs. Useful for podcasts or audiobooks where you always want `1.5x` regardless of track.
+- **Saved Speeds Tab** — see every song with a saved speed in the popup, remove one, or clear them all.
 - **Stable Key Matching** — song identity is derived from a normalized key (`Title - Primary Artist`) that strips extra YouTube Music byline metadata (e.g. `• Album`, `• Year`) to ensure saved speeds are reliably matched on every visit.
 
 ### ⚡ Auto-Skip Ads
@@ -45,6 +46,7 @@
 ```
 youtube_music_speed_control/
 ├── manifest.json               # Manifest V3 extension config
+├── LICENSE                     # MIT license
 ├── icons/
 │   ├── icon16.png
 │   ├── icon48.png
@@ -90,7 +92,7 @@ The extension runs two layers:
 
 | Layer | File | Responsibility |
 |-------|------|----------------|
-| **Content Script** | `content/content.js` | Polls the DOM every 1s to detect song changes, injects UI into the player bar, applies `video.playbackRate`, reads/writes `chrome.storage.local` |
+| **Content Script** | `content/content.js` | Watches the player bar, player state and playlist rows for changes (plus a light check every 2s in case YouTube Music replaces them), injects UI into the player bar, applies `video.playbackRate`, reads/writes `chrome.storage.local` |
 | **Popup** | `popup/popup.js` | Sends `chrome.tabs.sendMessage` to the content script to get status and dispatch speed changes; manages settings UI |
 
 **Per-song memory flow:**
@@ -102,6 +104,14 @@ The extension runs two layers:
 ---
 
 ## Changelog
+
+### v1.3.0 — Saved Speeds Tab
+- **Added**: A **Saved** tab in the popup that lists every saved song speed. Remove one song or clear them all.
+- **Fixed**: YouTube Music can play an ad between repeats of a looped song and shows the ad's title in the player bar. The ad was treated as a new song, which reset the speed and could press Next if the ad matched a blocklist keyword. Ads are now ignored.
+- **Fixed**: Changing the speed during an ad saved it under the ad's title.
+- **Changed**: The extension no longer reacts to every change on the page or re-filters playlists every second. It watches only the elements it needs.
+- **Changed**: Removed console logging.
+- **Added**: `LICENSE` file (MIT).
 
 ### v1.2.1 — Reliability Fixes
 - **Fixed**: Toggling any popup setting (even "Auto-Skip Ads") reset the current song to `1.00x` in per-song mode. The settings handler looked the speed up with the raw byline instead of the normalized song key.
@@ -132,7 +142,7 @@ The extension runs two layers:
 
 | Feature | Description |
 |---------|-------------|
-| Song Speed Library | Dedicated tab listing all songs with saved speeds — view, edit, or delete individual entries |
+| Edit Saved Speeds | Change a saved speed from the Saved tab without playing the song |
 | Speed Profiles | Named presets (e.g. "Podcasts = 1.75x") that can be applied to entire playlists or genres |
 | Pitch Correction | Maintain original pitch when speed changes using Web Audio API |
 | Keyboard Shortcuts | Global hotkeys (`Alt+↑/↓`) to adjust speed without opening the popup |
@@ -154,4 +164,4 @@ No background service worker. No external network requests. All data stays local
 
 ## License
 
-MIT
+[MIT](LICENSE). The bundled Outfit font is under the [SIL Open Font License 1.1](popup/fonts/OFL.txt).

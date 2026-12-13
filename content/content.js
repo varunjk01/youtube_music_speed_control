@@ -13,9 +13,11 @@
   // Active track tracking states
   let playingSongKey = '';
   let currentVideoElement = null;
-  let injectionObserver = null;
 
-  let lastAdState = false;
+  let playlistFilterTimer = null;
+
+  // Runs only while an ad is being skipped, null otherwise
+  let adTimer = null;
   // Whether the video was already muted when the ad started, restored afterwards
   let mutedBeforeAd = false;
 
@@ -28,10 +30,12 @@
   const SONG_CHANGE_SETTLE_MS = 400;
   let songChangePending = false;
 
-  // Initialize
-  loadSettingsAndSetup();
+  // How often to check whether YouTube Music has replaced an element we use.
+  // Everything time-sensitive is event-driven, see setupWatchers().
+  const PAGE_CHECK_MS = 2000;
+  const AD_CHECK_MS = 500;
 
-  // 1. Load preferences from local storage and trigger loops
+  // 1. Load preferences from local storage and start watching the page
   function loadSettingsAndSetup() {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
       chrome.storage.local.get([
@@ -46,65 +50,92 @@
         autoSkipAds = data.autoSkipAds !== false;
         skipList = data.skipList || [];
 
-        setupLoops();
-        setupUIObservers();
+        setupWatchers();
       });
     } else {
-      setupLoops();
-      setupUIObservers();
+      setupWatchers();
     }
   }
 
-  // 2. Setup periodic loops (poller)
-  function setupLoops() {
-    // A fast 500ms loop for responsive events (ads, transitions, and loops)
-    setInterval(() => {
-      const video = document.querySelector('video');
+  // 2. Watch only the parts of the page we react to. Observing the whole body
+  // would run on every DOM change YouTube Music makes, including the player's
+  // own time display.
+  const watchTrackInfo = createWatcher(checkSongChange, {
+    childList: true, subtree: true, characterData: true
+  });
+  const watchPlayerState = createWatcher(onPlayerStateChange, {
+    attributes: true, attributeFilter: ['class']
+  });
+  const watchPlaylistRows = createWatcher(schedulePlaylistFilter, {
+    childList: true, subtree: true
+  });
 
-      // Handle Ads skipping (requires immediate reaction). Called even when
-      // auto-skip is off so that disabling it mid-ad still restores audio/speed.
-      handleAds(video);
-    }, 500);
+  function setupWatchers() {
+    document.addEventListener('click', closeDropdownOnOutsideClick);
+    checkPage();
+    setInterval(checkPage, PAGE_CHECK_MS);
+  }
 
-    // A standard 1000ms loop for DOM injection, track change checks, and search filtering
-    setInterval(() => {
-      const video = document.querySelector('video');
-
-      // Bind listeners if a new video element is detected
-      if (video && video !== currentVideoElement) {
-        console.log('[YT Speed Controller] New video player element detected!');
-        currentVideoElement = video;
-        
-        // Remove old listeners to prevent leaks
-        video.removeEventListener('ratechange', onRateChange);
-        
-        // Bind event listeners
-        video.addEventListener('ratechange', onRateChange);
-        
-        // NOTE: Do NOT call applySpeed() here directly — loadTrackSpeed (async)
-        // will apply the correct speed once storage is read. Calling it here
-        // would briefly force 1.00x before the stored speed is retrieved.
+  // Returns a function that points one observer at the given element. Calling it
+  // again with the same element does nothing, so it's cheap to call repeatedly.
+  function createWatcher(callback, options) {
+    const observer = new MutationObserver(() => callback());
+    let watched = null;
+    return (element) => {
+      if (element === watched) return;
+      observer.disconnect();
+      watched = element;
+      if (element) {
+        observer.observe(element, options);
+        callback();
       }
+    };
+  }
 
-      // Track active song change events (poller backup/fallback)
-      const track = getTrackInfo();
-      if (!songChangePending && track.title !== 'No song playing' && getSongKey(track) !== playingSongKey) {
-        songChangePending = true;
-        speedReady = false; // Mark speed as not yet loaded for new track
-        setTimeout(commitSongChange, SONG_CHANGE_SETTLE_MS);
-      }
+  // Slow check that (re)attaches to elements YouTube Music adds or replaces,
+  // and doubles as a fallback for a missed event
+  function checkPage() {
+    const video = document.querySelector('video');
+    if (video !== currentVideoElement) {
+      if (currentVideoElement) currentVideoElement.removeEventListener('ratechange', onRateChange);
+      if (video) video.addEventListener('ratechange', onRateChange);
+      // NOTE: Do NOT call applySpeed() here directly — loadTrackSpeed (async)
+      // will apply the correct speed once storage is read. Calling it here
+      // would briefly force 1.00x before the stored speed is retrieved.
+      currentVideoElement = video;
+    }
 
-      // Keep speed locked (overriding YouTube Music adjustments)
-      if (video && !isAdActive() && speedReady && Math.abs(video.playbackRate - targetSpeed) > 0.01) {
-        applySpeed();
-      }
+    watchPlayerState(document.querySelector('.html5-video-player'));
+    watchTrackInfo(document.querySelector('ytmusic-player-bar .content-info-wrapper'));
+    checkSongChange();
 
-      // Inject Playlist Search Bar if on playlist views
-      injectPlaylistSearchBar();
+    // Keep speed locked (overriding YouTube Music adjustments)
+    if (video && !isAdActive() && speedReady && Math.abs(video.playbackRate - targetSpeed) > 0.01) {
+      applySpeed();
+    }
 
-      // Ensure newly loaded tracks in dynamic playlists are filtered
-      keepPlaylistFiltered();
-    }, 1000);
+    injectSpeedController();
+    injectPlaylistSearchBar();
+
+    const firstRow = document.querySelector('ytmusic-playlist-shelf-renderer ytmusic-responsive-list-item-renderer');
+    watchPlaylistRows(firstRow ? firstRow.parentElement : null);
+  }
+
+  function onPlayerStateChange() {
+    handleAds();
+    checkSongChange();
+  }
+
+  function checkSongChange() {
+    // During an ad the player bar shows the ad's title, which isn't a song
+    if (songChangePending || isAdActive()) return;
+
+    const track = getTrackInfo();
+    if (track.title !== 'No song playing' && getSongKey(track) !== playingSongKey) {
+      songChangePending = true;
+      speedReady = false; // Mark speed as not yet loaded for new track
+      setTimeout(commitSongChange, SONG_CHANGE_SETTLE_MS);
+    }
   }
 
   // Re-read the player bar once it has settled and commit the song change
@@ -113,14 +144,13 @@
     const track = getTrackInfo();
     const songKey = getSongKey(track);
 
-    if (track.title === 'No song playing' || songKey === playingSongKey) {
-      // The change was transient: the previously loaded speed still applies
+    if (isAdActive() || track.title === 'No song playing' || songKey === playingSongKey) {
+      // Not a song change after all: the previously loaded speed still applies
       speedReady = playingSongKey !== '';
       return;
     }
 
     playingSongKey = songKey;
-    console.log(`[YT Speed Controller] Song transition detected (poller): ${songKey}`);
 
     // Trigger Auto-Skip blocklist check
     checkAutoSkipBlocklist(track);
@@ -138,8 +168,6 @@
       applySpeed();
     }
   }
-
-  // No-op for audio events (Web Audio bypass)
 
   function applySpeed() {
     const video = document.querySelector('video');
@@ -164,16 +192,13 @@
         const songSpeeds = data.songSpeeds || {};
         if (songSpeeds[songKey] !== undefined) {
           targetSpeed = parseFloat(songSpeeds[songKey]);
-          console.log(`[YT Speed Controller] Loaded per-song speed for "${songKey}": ${targetSpeed}x`);
         } else {
           // No saved speed for this song — reset to 1.00
           targetSpeed = 1.00;
-          console.log(`[YT Speed Controller] No saved speed for "${songKey}", defaulting to 1.00x`);
         }
       } else if (rememberSpeedGlobally && data.preferredSpeed !== undefined) {
         // Global lock mode: use the globally locked speed
         targetSpeed = parseFloat(data.preferredSpeed);
-        console.log(`[YT Speed Controller] Applying global locked speed: ${targetSpeed}x`);
       }
       // If both modes are OFF, keep the current targetSpeed as-is (don't reset to 1.00)
 
@@ -191,39 +216,35 @@
     return player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'));
   }
 
-  function handleAds(video) {
+  // Called on every player state change, even when auto-skip is off, so that
+  // disabling it mid-ad still restores audio and speed
+  function handleAds() {
+    const video = document.querySelector('video');
     if (!video) return;
 
-    const adPlaying = autoSkipAds && isAdActive();
-
-    if (adPlaying) {
-      // 1. Mute ad audio instantly, remembering the user's own mute state
-      if (!lastAdState) {
+    if (autoSkipAds && isAdActive()) {
+      if (adTimer === null) {
+        // Remember the user's own mute state, and keep checking until the ad
+        // ends because the Skip button only appears partway through
         mutedBeforeAd = video.muted;
+        adTimer = setInterval(handleAds, AD_CHECK_MS);
       }
+
+      // Mute and speed through the ad
       video.muted = true;
-      
-      // 2. Maximize speed to zoom through ad
       if (video.playbackRate !== 16.0) {
         video.playbackRate = 16.0;
-        console.log('[YT Speed Controller] Ad detected! Accelerating playback to 16x (Muted).');
       }
 
-      // 3. Trigger programmatic click on Skip buttons
       const skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern');
-      if (skipBtn) {
-        console.log('[YT Speed Controller] Native Skip Ad button visible. Clicking...');
-        skipBtn.click();
-      }
-
-      lastAdState = true;
-    } else if (lastAdState) {
+      if (skipBtn) skipBtn.click();
+    } else if (adTimer !== null) {
       // Restore normal playback state after the ad ends (or auto-skip is
       // switched off mid-ad), keeping the mute state the user had before it
-      console.log('[YT Speed Controller] Ad finished. Restoring track audio and speed.');
+      clearInterval(adTimer);
+      adTimer = null;
       video.muted = mutedBeforeAd;
       video.playbackRate = targetSpeed;
-      lastAdState = false;
     }
   }
 
@@ -243,7 +264,6 @@
     });
 
     if (shouldSkip) {
-      console.log(`[YT Speed Controller] Track matched auto-skip filter! Skipping: "${track.title}" by "${track.artist}"`);
       skipTrack();
       return true;
     }
@@ -291,8 +311,6 @@
     // Skip if search bar already exists
     if (document.getElementById('yt-playlist-search-container')) return;
 
-    console.log('[YT Speed Controller] Injecting Search Bar into playlist shelf...');
-
     // Create Search Bar Elements
     const searchContainer = document.createElement('div');
     searchContainer.id = 'yt-playlist-search-container';
@@ -328,6 +346,16 @@
     input.addEventListener('input', () => {
       keepPlaylistFiltered();
     });
+  }
+
+  // Rows load in bursts while scrolling, so filter at most every 100ms. A pending
+  // run is never postponed, or steady row updates could hold it off indefinitely.
+  function schedulePlaylistFilter() {
+    if (playlistFilterTimer !== null) return;
+    playlistFilterTimer = setTimeout(() => {
+      playlistFilterTimer = null;
+      keepPlaylistFiltered();
+    }, 100);
   }
 
   function keepPlaylistFiltered() {
@@ -366,22 +394,6 @@
   // ==========================================================================
   // 7. Injected Buttons Setup (Player controls bar)
   // ==========================================================================
-  function setupUIObservers() {
-    document.addEventListener('click', closeDropdownOnOutsideClick);
-    injectSpeedController();
-
-    if (injectionObserver) injectionObserver.disconnect();
-    
-    injectionObserver = new MutationObserver(() => {
-      injectSpeedController();
-    });
-
-    injectionObserver.observe(document.body, {
-      childList: true,
-      subtree: true
-    });
-  }
-
   function injectSpeedController() {
     const controlsContainer = document.querySelector('ytmusic-player-bar .right-controls-buttons');
     if (!controlsContainer) return;
@@ -478,7 +490,7 @@
     updateInjectedUI();
   }
 
-  // Close the dropdown on outside clicks. Registered once (in setupUIObservers)
+  // Close the dropdown on outside clicks. Registered once (in setupWatchers)
   // and looks the elements up by id, so re-injecting the button after YTM
   // re-renders the player bar doesn't stack listeners holding stale nodes.
   function closeDropdownOnOutsideClick(e) {
@@ -494,28 +506,33 @@
     applySpeed();
     updateInjectedUI();
 
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'rememberSpeed'], (data) => {
-        const perSong = data.rememberSpeedPerSong !== false;
-        const globally = data.rememberSpeed === true;
-        if (perSong) {
-          const songSpeeds = data.songSpeeds || {};
-          const track = getTrackInfo();
-          const songKey = getSongKey(track);
-          if (track.title !== 'No song playing') {
-            songSpeeds[songKey] = targetSpeed;
-            chrome.storage.local.set({ songSpeeds: songSpeeds });
-          }
-        } else if (globally) {
-          chrome.storage.local.set({ preferredSpeed: targetSpeed });
-        }
-      });
-    }
+    saveSpeed();
 
     if (closeDropdown) {
       const dropdown = document.getElementById('yt-speed-dropdown');
       if (dropdown) dropdown.classList.add('hidden');
     }
+  }
+
+  // Store the current speed for this song, or as the global speed
+  function saveSpeed(onDone) {
+    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
+
+    chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'rememberSpeed'], (data) => {
+      if (data.rememberSpeedPerSong !== false) {
+        const track = getTrackInfo();
+        // During an ad the player bar shows the ad's title, so there is no
+        // song to save this under
+        if (track.title !== 'No song playing' && !isAdActive()) {
+          const songSpeeds = data.songSpeeds || {};
+          songSpeeds[getSongKey(track)] = targetSpeed;
+          chrome.storage.local.set({ songSpeeds: songSpeeds });
+        }
+      } else if (data.rememberSpeed === true) {
+        chrome.storage.local.set({ preferredSpeed: targetSpeed });
+      }
+      if (onDone) onDone();
+    });
   }
 
   function updateInjectedUI() {
@@ -625,23 +642,7 @@
         targetSpeed = parseFloat(message.speed);
         applySpeed();
         updateInjectedUI();
-        
-        chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'rememberSpeed'], (data) => {
-          const perSong = data.rememberSpeedPerSong !== false;
-          const globally = data.rememberSpeed === true;
-          if (perSong) {
-            const songSpeeds = data.songSpeeds || {};
-            const track = getTrackInfo();
-            const songKey = getSongKey(track);
-            if (track.title !== 'No song playing') {
-              songSpeeds[songKey] = targetSpeed;
-              chrome.storage.local.set({ songSpeeds: songSpeeds });
-            }
-          } else if (globally) {
-            chrome.storage.local.set({ preferredSpeed: targetSpeed });
-          }
-          sendResponse({ success: true, speed: targetSpeed });
-        });
+        saveSpeed(() => sendResponse({ success: true, speed: targetSpeed }));
       } else if (message.action === 'SET_SETTINGS') {
         if (message.rememberSpeedPerSong !== undefined) {
           rememberSpeedPerSong = message.rememberSpeedPerSong;
@@ -654,11 +655,12 @@
         }
         // Normalizer and Crossfade properties ignored in clean version
         
-        // Reload track speed based on updated settings. Must use the same
-        // normalized key the speeds are saved under, or the lookup misses and
-        // the current song resets to 1.00x.
-        loadTrackSpeed(getSongKey(getTrackInfo()));
-        
+        // Auto-skip may have been switched on or off during an ad
+        handleAds();
+
+        // Reload track speed based on updated settings
+        if (playingSongKey) loadTrackSpeed(playingSongKey);
+
         sendResponse({ success: true });
       } else if (message.action === 'SET_SKIP_LIST') {
         if (message.skipList !== undefined) {
@@ -669,4 +671,20 @@
       return true;
     });
   }
+
+  // When the playing song's saved speed is removed in the popup, go back to 1.00x
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes.songSpeeds || !rememberSpeedPerSong) return;
+
+      const before = changes.songSpeeds.oldValue || {};
+      const after = changes.songSpeeds.newValue || {};
+      if (before[playingSongKey] !== undefined && after[playingSongKey] === undefined) {
+        loadTrackSpeed(playingSongKey);
+      }
+    });
+  }
+
+  // Initialize
+  loadSettingsAndSetup();
 })();
