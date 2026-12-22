@@ -325,6 +325,18 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   outline-offset: -2px;
 }
 
+/* Pitch */
+
+.pitch {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 14px;
+}
+
+.pitch + .memory {
+  margin-top: 14px;
+}
+
 /* Remember speed */
 
 .memory {

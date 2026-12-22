@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const resetBtn = $('reset-btn');
   const speedSlider = $('speed-slider');
   const presetBtns = document.querySelectorAll('.preset');
+  const keepPitchCheckbox = $('keep-pitch');
   const memoryRadios = document.querySelectorAll('input[name="memory"]');
   const memoryHint = $('memory-hint');
 
@@ -188,6 +189,11 @@ document.addEventListener('DOMContentLoaded', () => {
     resetBtn.addEventListener('click', () => setSpeed(1));
 
     memoryRadios.forEach(radio => radio.addEventListener('change', saveSettings));
+
+    // Open YouTube Music tabs pick this up from storage
+    keepPitchCheckbox.addEventListener('change', () => {
+      if (hasStorage) chrome.storage.local.set({ keepPitch: keepPitchCheckbox.checked });
+    });
   }
 
   function setSpeed(speed) {
@@ -238,6 +244,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'preferredSpeed',
       'rememberSpeed',
       'rememberSpeedPerSong',
+      'keepPitch',
       'autoSkipAds',
       'skipList'
     ], (data) => {
@@ -252,6 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateSpeedUI(data.preferredSpeed);
       }
 
+      keepPitchCheckbox.checked = data.keepPitch !== false;
       autoSkipAdsCheckbox.checked = data.autoSkipAds !== false;
 
       skipList = data.skipList || [];

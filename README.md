@@ -10,6 +10,7 @@ A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you 
 - **Player bar button**: a `1.00×` button next to the volume slider opens a speed menu without leaving the page.
 - **Slider and presets**: set any speed from `0.25×` to `4.00×` in steps of `0.05×`, or pick a preset (`0.5×` to `3×`).
 - **Keyboard**: `Alt+↑` and `Alt+↓` change the speed by `0.05×`, and `Alt+0` goes back to `1×`. They work while the YouTube Music tab is focused and you're not typing in a text box.
+- **Pitch**: songs keep their original pitch at any speed. Turn off **Keep original pitch** in the popup to make faster songs higher and slower ones deeper.
 - **Popup**: the same controls, plus the song that's playing and a one-click reset to `1×`.
 
 ### Remembering speed
@@ -127,6 +128,7 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 ## Changelog
 
 ### Unreleased
+- **Added**: A **Keep original pitch** switch. It's on by default, which is how songs already played.
 - **Added**: Keyboard shortcuts for the speed: `Alt+↑`, `Alt+↓` and `Alt+0`.
 - **Added**: Listening history, with a **History** tab to download it as JSON Lines or CSV. Off by default.
 - **Changed**: Songs set to `1×` are no longer saved, since that's the speed they play at anyway. Ones saved earlier are removed.
@@ -185,7 +187,6 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 |---------|-------------|
 | Edit Saved Speeds | Change a saved speed from the Saved tab without playing the song |
 | Speed Profiles | Named presets (e.g. "Podcasts = 1.75x") that can be applied to entire playlists or genres |
-| Pitch Correction | Maintain original pitch when speed changes using Web Audio API |
 | Export / Import Speeds | Backup and restore all saved song speeds as a JSON file |
 | Stats Dashboard | Total playback time saved by running tracks at higher speeds |
 

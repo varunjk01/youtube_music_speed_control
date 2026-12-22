@@ -7,6 +7,7 @@
   let rememberSpeedGlobally = false;
   
   // Audio enhancements settings
+  let keepPitch = true;
   let autoSkipAds = true;
   let skipList = [];
 
@@ -48,11 +49,13 @@
         'preferredSpeed', 
         'rememberSpeed', 
         'rememberSpeedPerSong',
+        'keepPitch',
         'autoSkipAds',
         'skipList'
       ], (data) => {
         rememberSpeedPerSong = data.rememberSpeedPerSong !== false;
         rememberSpeedGlobally = data.rememberSpeed === true;
+        keepPitch = data.keepPitch !== false;
         autoSkipAds = data.autoSkipAds !== false;
         skipList = data.skipList || [];
 
@@ -135,6 +138,7 @@
       // will apply the correct speed once storage is read. Calling it here
       // would briefly force 1.00x before the stored speed is retrieved.
       currentVideoElement = video;
+      applyPitch();
     }
 
     watchPlayerState(document.querySelector('.html5-video-player'));
@@ -220,6 +224,11 @@
     if (video && !isAdActive()) {
       video.playbackRate = targetSpeed;
     }
+  }
+
+  // Browsers keep the pitch by default. Without that, faster is also higher.
+  function applyPitch() {
+    if (currentVideoElement) currentVideoElement.preservesPitch = keepPitch;
   }
 
   // Load target playback speed for current song
@@ -765,6 +774,14 @@
         sendResponse({ success: true });
       }
       return true;
+    });
+  }
+
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes.keepPitch) return;
+      keepPitch = changes.keepPitch.newValue !== false;
+      applyPitch();
     });
   }
 
