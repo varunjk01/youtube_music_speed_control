@@ -354,5 +354,5 @@ var ListeningHistory = (() => {
   }
 
   init();
-  return { songStarted, tick, adTick, paused, blocked };
+  return { songStarted, tick, adTick, paused, blocked, askPage };
 })();

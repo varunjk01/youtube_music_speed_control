@@ -7,7 +7,7 @@ var Backup = (() => {
   const MAX_SPEED = 4;
 
   const SWITCHES = ['rememberSpeedPerSong', 'rememberSpeed', 'autoSkipAds', 'keepPitch'];
-  const KEYS = ['songSpeeds', 'skipList', 'preferredSpeed', ...SWITCHES];
+  const KEYS = [...SavedSpeeds.KEYS, 'skipList', 'preferredSpeed', ...SWITCHES];
 
   // data is what's in storage under KEYS
   function toText(data) {
@@ -23,7 +23,14 @@ var Backup = (() => {
     if (file.v > VERSION) throw new Error('This backup is from a newer version. Update the extension first.');
 
     const data = {};
-    if (isObject(file.songSpeeds)) data.songSpeeds = validSpeeds(file.songSpeeds);
+    // A song can be at 1x on purpose, if its artist or playlist has a speed
+    if (isObject(file.songSpeeds)) data.songSpeeds = pick(file.songSpeeds, isSpeed);
+    if (isObject(file.artistSpeeds)) data.artistSpeeds = pick(file.artistSpeeds, v => isSpeed(v) && v !== 1);
+    if (isObject(file.playlistSpeeds)) {
+      const valid = pick(file.playlistSpeeds, v => isObject(v) && isSpeed(v.speed) && v.speed !== 1);
+      data.playlistSpeeds = Object.fromEntries(Object.entries(valid).map(([id, { speed, name }]) =>
+        [id, { speed, name: typeof name === 'string' ? name : '' }]));
+    }
     if (Array.isArray(file.skipList)) {
       data.skipList = addWords([], file.skipList.filter(word => typeof word === 'string'));
     }
@@ -36,7 +43,9 @@ var Backup = (() => {
   // have a value.
   function merge(current, backup) {
     const merged = { ...backup };
-    if (backup.songSpeeds) merged.songSpeeds = { ...current.songSpeeds, ...backup.songSpeeds };
+    SavedSpeeds.KEYS.forEach(key => {
+      if (backup[key]) merged[key] = { ...current[key], ...backup[key] };
+    });
     if (backup.skipList) merged.skipList = addWords(current.skipList || [], backup.skipList);
     return merged;
   }
@@ -50,8 +59,8 @@ var Backup = (() => {
     return all;
   }
 
-  function validSpeeds(speeds) {
-    return Object.fromEntries(Object.entries(speeds).filter(([, speed]) => isSpeed(speed) && speed !== 1));
+  function pick(map, isValid) {
+    return Object.fromEntries(Object.entries(map).filter(([, value]) => isValid(value)));
   }
 
   function isSpeed(value) {

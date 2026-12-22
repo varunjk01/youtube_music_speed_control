@@ -1,25 +1,27 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, clearStorage, setStorage, playSong, untilEqual, sleep } from './browser.js';
+import { launch, clearStorage, setStorage, playSong, video, untilEqual, sleep } from './browser.js';
 
 let session, popup, music;
 before(async () => { session = await launch(); popup = await session.openPopup(); });
 after(() => session?.close());
 beforeEach(async () => { await clearStorage(popup); });
 
-// Plays each song on one page and returns the titles that were skipped
+// Plays each song in a page of its own and returns the titles that were skipped
 async function skipped(skipList, songs) {
-  await setStorage(popup, { skipList });
-  music = await session.openMusic();
-  const titles = [];
-  for (const [title, artist] of songs) {
-    await music.evaluate(() => { window.nextClicks = 0; });
-    await playSong(music, { title, artist, videoId: title });
-    await sleep(600);
-    if (await music.evaluate(() => window.nextClicks)) titles.push(title);
-  }
-  await music.close();
-  return titles;
+  // A song's speed is set after the skip words are checked, so once it's 1.5
+  // the song has been skipped or won't be
+  const songSpeeds = Object.fromEntries(songs.map(([title, artist]) => [`${title} - ${artist}`, 1.5]));
+  await setStorage(popup, { skipList, songSpeeds });
+  const clicks = await Promise.all(songs.map(async ([title, artist]) => {
+    const page = await session.openMusic();
+    await playSong(page, { title, artist, videoId: title });
+    await untilEqual(() => video(page, 'playbackRate'), 1.5, `speed of ${title}`);
+    const count = await page.evaluate(() => window.nextClicks);
+    await page.close();
+    return count;
+  }));
+  return songs.map(([title]) => title).filter((_, i) => clicks[i] > 0);
 }
 
 test('a skip word matches whole words only', async () => {

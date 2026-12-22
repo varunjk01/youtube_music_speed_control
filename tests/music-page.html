@@ -5,6 +5,9 @@
 <body>
   <input id="page-search" type="text">
   <div class="html5-video-player" id="movie_player"><video></video></div>
+  <ytmusic-queue-header-renderer>
+    <span class="title">Playing from</span> <span class="subtitle"></span>
+  </ytmusic-queue-header-renderer>
   <ytmusic-player-bar>
     <div class="content-info-wrapper">
       <span class="title"></span>
@@ -40,8 +43,15 @@
 
     window.playSong = async (song) => {
       current = song;
-      document.querySelector('.title').textContent = song.title;
-      document.querySelector('.byline').textContent = song.byline || song.artist;
+      document.querySelector('ytmusic-player-bar .title').textContent = song.title;
+      const byline = document.querySelector('ytmusic-player-bar .byline');
+      if (song.artists) {
+        // Linked artists, as in "One & Two • Album"
+        byline.innerHTML = song.artists.map(a => `<a href="channel/UC1">${a}</a>`).join(' &amp; ') + ' • Album';
+      } else {
+        byline.textContent = song.byline || song.artist;
+      }
+      document.querySelector('ytmusic-queue-header-renderer .subtitle').textContent = song.playlist || '';
       video.src = audio;
       await video.play();
     };

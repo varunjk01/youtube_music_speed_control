@@ -57,6 +57,12 @@
           <button class="preset" data-speed="2.5">2.5</button>
           <button class="preset" data-speed="3">3</button>
         </div>
+
+        <div class="apply" id="apply" hidden>
+          <span class="hint" id="apply-label"></span>
+          <button class="apply-btn" id="apply-artist"></button>
+          <button class="apply-btn" id="apply-playlist"></button>
+        </div>
       </div>
 
       <label class="toggle-row pitch">
@@ -84,10 +90,10 @@
         <h2 id="saved-title">Saved speeds</h2>
         <button class="text-btn" id="saved-clear-btn" hidden>Clear all</button>
       </div>
-      <input type="search" class="text-input" id="saved-search" placeholder="Search saved songs" aria-label="Search saved songs" autocomplete="off" hidden>
+      <input type="search" class="text-input" id="saved-search" placeholder="Search saved speeds" aria-label="Search saved speeds" autocomplete="off" hidden>
       <ul class="saved-list" id="saved-list"></ul>
-      <p class="empty" id="saved-no-match" hidden>No saved song matches.</p>
-      <p class="empty" id="saved-empty">Nothing saved yet. With “Per song” on, any speed other than 1× you set while a song plays is saved here.</p>
+      <p class="empty" id="saved-no-match" hidden>Nothing saved matches.</p>
+      <p class="empty" id="saved-empty">Nothing saved yet. With “Per song” on, any speed other than 1× you set while a song plays is saved here, and so are speeds for artists and playlists.</p>
 
       <div class="backup">
         <h2>Backup</h2>
@@ -149,6 +155,7 @@
     </section>
   </main>
 
+  <script src="../shared/speeds.js"></script>
   <script src="backup.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -95,7 +95,7 @@ button {
 .pane {
   display: none;
   padding: 14px 16px 16px;
-  max-height: 480px;
+  max-height: 520px; /* a popup can be 600px high, with the header */
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -327,6 +327,37 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   outline-offset: -2px;
 }
 
+/* Use this speed for the artist or playlist */
+
+.apply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.apply-btn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.apply-btn:hover {
+  border-color: var(--muted);
+}
+
+.apply-btn[aria-pressed="true"] {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
 /* Pitch */
 
 .pitch {
@@ -448,7 +479,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   white-space: nowrap;
 }
 
-.saved-artist {
+.saved-detail {
   color: var(--muted);
   font-size: 11.5px;
 }

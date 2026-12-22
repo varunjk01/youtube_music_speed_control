@@ -17,6 +17,9 @@
 
   // Active track tracking states
   let playingSongKey = '';
+  let playingArtists = [];
+  // Playlist or album the song plays from, '' if none
+  let playingPlaylistId = '';
   let currentVideoElement = null;
 
   let playlistFilterTimer = null;
@@ -89,9 +92,11 @@
     return Math.abs(parseFloat(speed) - 1) < 0.001;
   }
 
-  // Songs play at 1x anyway, but older versions saved that too
+  // Songs play at 1x anyway, but older versions saved that too. With an artist
+  // or playlist speed, a 1x can be there on purpose.
   function removeSavedDefaults() {
-    chrome.storage.local.get(['songSpeeds'], (data) => {
+    chrome.storage.local.get(SavedSpeeds.KEYS, (data) => {
+      if ([data.artistSpeeds, data.playlistSpeeds].some(map => Object.keys(map || {}).length > 0)) return;
       const songSpeeds = data.songSpeeds || {};
       const defaults = Object.keys(songSpeeds).filter(key => isDefaultSpeed(songSpeeds[key]));
       if (defaults.length === 0) return;
@@ -162,6 +167,7 @@
     watchPlayerState(document.querySelector('.html5-video-player'));
     watchTrackInfo(document.querySelector('ytmusic-player-bar .content-info-wrapper'));
     checkSongChange();
+    checkPlaylistChange();
 
     // Keep speed locked (overriding YouTube Music adjustments)
     if (video && !isAdActive() && speedReady && Math.abs(video.playbackRate - targetSpeed) > 0.01) {
@@ -192,6 +198,13 @@
     }
   }
 
+  // The same song started from another playlist isn't a song change, but can
+  // have another speed. This also catches a player that was late to report it.
+  function checkPlaylistChange() {
+    if (!speedReady || !playingSongKey || isAdActive()) return;
+    if (readPlaylistId() !== playingPlaylistId) loadTrackSpeed(playingSongKey);
+  }
+
   // Re-read the player bar once it has settled and commit the song change
   function commitSongChange() {
     songChangePending = false;
@@ -205,6 +218,7 @@
     }
 
     playingSongKey = songKey;
+    playingArtists = readArtists(track);
     ListeningHistory.songStarted(track, primaryArtist(track));
 
     // Trigger Auto-Skip blocklist check
@@ -256,19 +270,17 @@
       return;
     }
 
-    chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'preferredSpeed', 'rememberSpeed'], (data) => {
+    if (!isAdActive()) playingPlaylistId = readPlaylistId();
+
+    chrome.storage.local.get(['rememberSpeedPerSong', 'preferredSpeed', 'rememberSpeed', ...SavedSpeeds.KEYS], (data) => {
+      if (songKey !== playingSongKey) return; // another song has started since
+
       rememberSpeedPerSong = data.rememberSpeedPerSong !== false;
       rememberSpeedGlobally = data.rememberSpeed === true;
 
       if (rememberSpeedPerSong) {
-        // Per-song mode: load saved speed for this specific song
-        const songSpeeds = data.songSpeeds || {};
-        if (songSpeeds[songKey] !== undefined) {
-          targetSpeed = parseFloat(songSpeeds[songKey]);
-        } else {
-          // No saved speed for this song — reset to 1.00
-          targetSpeed = 1.00;
-        }
+        // Per-song mode: the song's own speed, its playlist's, its artist's or 1x
+        targetSpeed = parseFloat(SavedSpeeds.forSong(data, playingSong()));
       } else if (rememberSpeedGlobally && data.preferredSpeed !== undefined) {
         // Global lock mode: use the globally locked speed
         targetSpeed = parseFloat(data.preferredSpeed);
@@ -642,21 +654,13 @@
   function saveSpeed(onDone) {
     if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
 
-    chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'rememberSpeed'], (data) => {
+    chrome.storage.local.get(['rememberSpeedPerSong', 'rememberSpeed', ...SavedSpeeds.KEYS], (data) => {
       if (data.rememberSpeedPerSong !== false) {
         // Save under the song whose speed is loaded. The player bar can't be
         // trusted here: during an ad it shows the ad's title, and while a song
         // change is settling it can mix the new title with the old artist.
         if (playingSongKey && !songChangePending && !isAdActive()) {
-          const songSpeeds = data.songSpeeds || {};
-          if (!isDefaultSpeed(targetSpeed)) {
-            songSpeeds[playingSongKey] = targetSpeed;
-            chrome.storage.local.set({ songSpeeds });
-          } else if (songSpeeds[playingSongKey] !== undefined) {
-            // 1x is what a song without a saved speed plays at
-            delete songSpeeds[playingSongKey];
-            chrome.storage.local.set({ songSpeeds });
-          }
+          chrome.storage.local.set({ songSpeeds: SavedSpeeds.withSong(data, playingSong(), targetSpeed) });
         }
       } else if (data.rememberSpeed === true) {
         chrome.storage.local.set({ preferredSpeed: targetSpeed });
@@ -753,6 +757,30 @@
     return `${title} - ${primaryArtist(track)}`;
   }
 
+  function playingSong() {
+    return { key: playingSongKey, artists: playingArtists, playlistId: playingPlaylistId };
+  }
+
+  // Everyone linked in the byline, main artist first
+  function readArtists(track) {
+    const links = document.querySelectorAll('ytmusic-player-bar .byline a[href*="channel/"]');
+    const names = Array.from(links, link => link.textContent.trim()).filter(Boolean);
+    return names.length ? names : [primaryArtist(track)];
+  }
+
+  // Radios that start from a song, playlist or artist also have a list ID, but
+  // they're different every time
+  function readPlaylistId() {
+    const id = ListeningHistory.askPage().source;
+    return /^RD(AM|EM)/.test(id) ? '' : id;
+  }
+
+  // "Playing from ..." above the queue
+  function readPlaylistName() {
+    const name = document.querySelector('ytmusic-queue-header-renderer .subtitle');
+    return name ? name.textContent.trim() : '';
+  }
+
   // The part of the byline before the first bullet separator
   function primaryArtist(track) {
     return (track.artist || 'Unknown Artist').split(/\s*[•·]\s*/)[0].trim();
@@ -767,6 +795,7 @@
         sendResponse({
           speed: targetSpeed,
           speedReady: speedReady,
+          song: speedReady && playingSongKey ? { ...playingSong(), playlistName: readPlaylistName() } : null,
           trackInfo: getTrackInfo()
         });
       } else if (message.action === 'SET_SPEED') {

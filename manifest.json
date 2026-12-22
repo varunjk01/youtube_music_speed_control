@@ -39,6 +39,7 @@
         "*://music.youtube.com/*"
       ],
       "js": [
+        "shared/speeds.js",
         "content/history.js",
         "content/content.js"
       ],

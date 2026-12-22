@@ -49,7 +49,8 @@ const showSaved = () => popup.click('[data-tab="tab-saved"]');
 
 test('an export brings everything back after the extension is reinstalled', async () => {
   const everything = {
-    songSpeeds: { [KEY]: 1.5, 'Song B - Artist Two': 0.75 }, skipList: ['live', 'Artist X'],
+    songSpeeds: { [KEY]: 1.5, 'Song B - Artist Two': 1 }, artistSpeeds: { 'Artist Two': 1.25 },
+    playlistSpeeds: { PL1: { speed: 2, name: 'Podcasts' } }, skipList: ['live', 'Artist X'],
     rememberSpeedPerSong: false, rememberSpeed: true, preferredSpeed: 1.25, autoSkipAds: false, keepPitch: false
   };
   await setStorage(popup, { ...everything, 'history:2026-12': [], recordHistory: true });
@@ -58,7 +59,7 @@ test('an export brings everything back after the extension is reinstalled', asyn
   assert.match(await popup.evaluate(() => window.exportName), /^yt-music-speed-backup-\d{4}-\d\d-\d\d\.json$/);
 
   await clearStorage(popup);
-  assert.equal(await importText(text), 'Imported 2 speeds and 2 skip words.');
+  assert.equal(await importText(text), 'Imported 4 speeds and 2 skip words.');
   assert.deepEqual(await popup.evaluate(() => chrome.storage.local.get(null)), everything);
 });
 
@@ -74,11 +75,13 @@ test('importing adds to what is there, and the file wins for the same song', asy
 test('values that make no sense are left out', async () => {
   await importText(JSON.stringify({
     type: 'yt-music-speed-backup', v: 1,
-    songSpeeds: { good: 2, fast: 99, zero: 0, normal: 1, text: 'abc', nothing: null },
+    songSpeeds: { good: 2, fast: 99, zero: 0, text: 'abc', nothing: null },
+    artistSpeeds: { good: 2, normal: 1, fast: 99 },
+    playlistSpeeds: { PL1: { speed: 2, name: 5 }, PL2: 2, PL3: { speed: 99, name: 'x' }, PL4: null },
     skipList: ['ok', '', 5, null, ' ok '], keepPitch: 'yes', preferredSpeed: -1
   }));
   assert.deepEqual(await popup.evaluate(() => chrome.storage.local.get(null)),
-    { songSpeeds: { good: 2 }, skipList: ['ok'] });
+    { songSpeeds: { good: 2 }, artistSpeeds: { good: 2 }, playlistSpeeds: { PL1: { speed: 2, name: '' } }, skipList: ['ok'] });
 });
 
 test('other files are refused and change nothing', async () => {

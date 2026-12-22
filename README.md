@@ -15,11 +15,17 @@ A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you 
 
 ### Remembering speed
 Choose one of three modes under **Remember speed** in the popup:
-- **Per song** *(default)*: each song plays at the speed you last set for it. Songs without a saved speed play at `1×`.
+- **Per song** *(default)*: each song plays at the speed you last set for it. Songs without a saved speed use their playlist's or artist's speed (see below), or play at `1×`.
 - **All songs**: every song plays at the same speed. Switching to this mode keeps the speed that's playing.
 - **Off**: the speed carries over from song to song but isn't saved.
 
-The **Saved** tab lists every song with a saved speed. Click a speed to change it, without having to play the song. You can remove one or clear them all, and search the list once it has 10 songs. Setting a song back to `1×` removes it from the list.
+The **Saved** tab lists every saved speed. Click one to change it, without having to play the song. You can remove one or clear them all, and search the list once it has 10 entries. Setting a song back to `1×` removes it from the list, unless its artist or playlist has a speed that would apply instead.
+
+### Artist and playlist speeds
+- Set a speed, then press the artist's or playlist's name next to **Use 1.50× for** in the popup. Press it again to undo that.
+- A song's own speed always comes first, then its playlist's, then its artist's.
+- Albums count as playlists. Radios don't, since they're different every time.
+- They apply when **Remember speed** is set to **Per song**.
 
 Songs are matched by title and main artist (`Title - Artist`). Extra byline text such as `• Album • Year` is ignored, so a saved speed is found again on every visit.
 
@@ -60,6 +66,8 @@ youtube_music_speed_control/
 │   ├── icon16.png
 │   ├── icon48.png
 │   └── icon128.png
+├── shared/
+│   └── speeds.js               # Which saved speed a song plays at
 ├── content/
 │   ├── history.js              # Listening history recorder
 │   ├── page.js                 # Reads the video ID from YouTube Music's player
@@ -112,9 +120,9 @@ The extension has these parts:
 
 **Per-song memory flow:**
 1. Song changes → content script builds a normalized `songKey` (`Title - Artist`)
-2. Reads `chrome.storage.local` for a saved speed under that key
-3. Applies the saved speed (or `1.00x` if none saved)
-4. When you change speed → saved immediately back to storage under the same key (or removed, if it's `1.00x`)
+2. Reads `chrome.storage.local` for a saved speed under that key, then for its playlist, then for its artist
+3. Applies the first one found (or `1.00x` if there's none)
+4. When you change speed → saved immediately back to storage under the song's key (or removed, if it's `1.00x` and the song plays at that anyway)
 
 ---
 
@@ -134,6 +142,7 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 ## Changelog
 
 ### Unreleased
+- **Added**: Speeds for a whole artist, playlist or album, used by songs without a speed of their own.
 - **Added**: Change a saved speed right in the **Saved** tab, and search the list.
 - **Added**: Export and import of saved speeds, skip words and settings, in the **Saved** tab.
 - **Fixed**: With YouTube Music open in several tabs, changing a setting only reached the active one.
@@ -195,7 +204,6 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 
 | Feature | Description |
 |---------|-------------|
-| Speed Profiles | Named presets (e.g. "Podcasts = 1.75x") that can be applied to entire playlists or genres |
 | Stats Dashboard | Total playback time saved by running tracks at higher speeds |
 
 ---

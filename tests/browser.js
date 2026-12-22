@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import puppeteer from 'puppeteer-core';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -81,6 +82,9 @@ class Session {
   }
 }
 
+// How long to wait for something to happen. Lower it when tests should fail.
+const TIMEOUT_MS = Number(process.env.TEST_TIMEOUT_MS) || 5000;
+
 // Storage helpers. page must be an extension page, such as the popup.
 export const getStorage = (page, key) =>
   page.evaluate(async key => (await chrome.storage.local.get(key))[key], key);
@@ -88,14 +92,14 @@ export const setStorage = (page, values) =>
   page.evaluate(values => chrome.storage.local.set(values), values);
 export const clearStorage = page => page.evaluate(() => chrome.storage.local.clear());
 
-// Plays a song on the stand-in page: { title, artist, videoId, list }
+// Plays a song on the stand-in page: { title, artist or artists, videoId, list, playlist }
 export const playSong = (page, song) => page.evaluate(song => window.playSong(song), song);
 export const setAd = (page, showing) => page.evaluate(showing => window.setAd(showing), showing);
 export const video = (page, property) =>
   page.evaluate(property => document.querySelector('video')[property], property);
 
 // Retries until check() returns something truthy, and fails with the last value
-export async function until(check, message = 'condition', timeout = 5000) {
+export async function until(check, message = 'condition', timeout = TIMEOUT_MS) {
   const deadline = Date.now() + timeout;
   let last;
   do {
@@ -106,16 +110,15 @@ export async function until(check, message = 'condition', timeout = 5000) {
   throw new Error(`Timed out waiting for ${message}`);
 }
 
-export async function untilEqual(read, expected, message = 'value', timeout = 5000) {
-  const wanted = JSON.stringify(expected);
+export async function untilEqual(read, expected, message = 'value', timeout = TIMEOUT_MS) {
   const deadline = Date.now() + timeout;
   let last;
   do {
     last = await read();
-    if (JSON.stringify(last) === wanted) return;
+    if (isDeepStrictEqual(last, expected)) return;
     await sleep(50);
   } while (Date.now() < deadline);
-  throw new Error(`${message}: expected ${wanted}, still ${JSON.stringify(last)}`);
+  throw new Error(`${message}: expected ${JSON.stringify(expected)}, still ${JSON.stringify(last)}`);
 }
 
 export const sleep = ms => new Promise(done => setTimeout(done, ms));
