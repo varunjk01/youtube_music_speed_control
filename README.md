@@ -30,6 +30,7 @@ Songs are matched by title and main artist (`Title - Artist`). Extra byline text
 
 ### Skipping songs and artists
 - Add words in the **Skipping** tab of the popup, such as an artist's name or "live".
+- Only whole words count: "live" skips "Song (Live)" but not "Alive" or "Oliver".
 - A song whose title or artist contains one of them is skipped when it starts, including the song that's playing when you add the word.
 
 ### Listening history
@@ -128,6 +129,7 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 ## Changelog
 
 ### Unreleased
+- **Changed**: Skip words match whole words only. Adding "live" used to skip "Alive" and "Oliver" too. If you relied on part of a word, add the full word instead.
 - **Added**: A **Keep original pitch** switch. It's on by default, which is how songs already played.
 - **Added**: Keyboard shortcuts for the speed: `Alt+↑`, `Alt+↓` and `Alt+0`.
 - **Added**: Listening history, with a **History** tab to download it as JSON Lines or CSV. Off by default.

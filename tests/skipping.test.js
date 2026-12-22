@@ -1,0 +1,64 @@
+import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { launch, clearStorage, setStorage, playSong, untilEqual, sleep } from './browser.js';
+
+let session, popup, music;
+before(async () => { session = await launch(); popup = await session.openPopup(); });
+after(() => session?.close());
+beforeEach(async () => { await clearStorage(popup); });
+
+// Plays each song on one page and returns the titles that were skipped
+async function skipped(skipList, songs) {
+  await setStorage(popup, { skipList });
+  music = await session.openMusic();
+  const titles = [];
+  for (const [title, artist] of songs) {
+    await music.evaluate(() => { window.nextClicks = 0; });
+    await playSong(music, { title, artist, videoId: title });
+    await sleep(600);
+    if (await music.evaluate(() => window.nextClicks)) titles.push(title);
+  }
+  await music.close();
+  return titles;
+}
+
+test('a skip word matches whole words only', async () => {
+  assert.deepEqual(await skipped(['live'], [
+    ['Alive', 'Pearl Jam'], ['Hello', 'Oliver Tree'], ['Livewire', 'Someone'],
+    ['Song (Live)', 'Someone'], ['LIVE at Wembley', 'Someone'], ['Song', 'Live']
+  ]), ['Song (Live)', 'LIVE at Wembley', 'Song']);
+});
+
+test('several words match as a phrase, and symbols are taken literally', async () => {
+  assert.deepEqual(await skipped(['taylor swift', 'a.b', '(remix)', 'P!nk'], [
+    ['One', 'Taylor Swift'], ['Two', 'Taylor Swiftly'], ['axb', 'Someone'],
+    ['a.b', 'Someone'], ['Three(Remix)2', 'Someone'], ['Four', 'P!nk']
+  ]), ['One', 'a.b', 'Three(Remix)2', 'Four']);
+});
+
+test('accented letters count as part of a word', async () => {
+  assert.deepEqual(await skipped(['caf', 'beyoncé'], [
+    ['Café', 'Someone'], ['Halo', 'Beyoncé']
+  ]), ['Halo']);
+});
+
+test('languages written without spaces still match inside longer text', async () => {
+  assert.deepEqual(await skipped(['米津', 'live'], [
+    ['Lemon', '米津玄師'], ['歌live版', 'Someone']
+  ]), ['Lemon', '歌live版']);
+});
+
+test('a word added in the popup skips the song that is playing', async () => {
+  music = await session.openMusic();
+  await playSong(music, { title: 'Song', artist: 'Someone', videoId: 'x' });
+  await sleep(600);
+  const other = await session.openPopup();
+  await music.bringToFront();
+  await other.reload(); // finds the music tab, which is now the active one
+  await sleep(300);
+  await other.evaluate(() => {
+    document.getElementById('skip-input').value = 'someone';
+    document.getElementById('skip-form').requestSubmit();
+  });
+  await untilEqual(() => music.evaluate(() => window.nextClicks), 1);
+});

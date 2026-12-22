@@ -309,14 +309,8 @@
   function checkAutoSkipBlocklist(track) {
     if (skipList.length === 0) return false;
 
-    const title = (track.title || '').toLowerCase();
-    const artist = (track.artist || '').toLowerCase();
-
-    const shouldSkip = skipList.some(keyword => {
-      const query = keyword.toLowerCase().trim();
-      if (!query) return false;
-      return title.includes(query) || artist.includes(query);
-    });
+    const shouldSkip = skipList.some(keyword =>
+      containsWord(track.title, keyword) || containsWord(track.artist, keyword));
 
     if (shouldSkip) {
       ListeningHistory.blocked();
@@ -325,6 +319,23 @@
     }
 
     return false;
+  }
+
+  // Letters and digits of languages that put spaces between words. In the
+  // others, a word can't be told apart from the text around it.
+  const WORD_CHAR = '[[\\p{L}\\p{M}\\p{N}]--[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Thai}\\p{scx=Lao}\\p{scx=Khmr}\\p{scx=Mymr}]]';
+
+  // Whole words only, so that "live" doesn't match "Alive" or "Oliver"
+  function containsWord(text, words) {
+    const query = words.normalize().toLowerCase().trim();
+    if (!query) return false;
+
+    const startsInWord = new RegExp(`^${WORD_CHAR}`, 'v').test(query);
+    const endsInWord = new RegExp(`${WORD_CHAR}$`, 'v').test(query);
+    const literal = query.replace(/[^\p{L}\p{M}\p{N}\s]/gu, c => `\\u{${c.codePointAt(0).toString(16)}}`);
+    return new RegExp(
+      (startsInWord ? `(?<!${WORD_CHAR})` : '') + literal + (endsInWord ? `(?!${WORD_CHAR})` : ''), 'v'
+    ).test((text || '').normalize().toLowerCase());
   }
 
   function skipTrack() {
