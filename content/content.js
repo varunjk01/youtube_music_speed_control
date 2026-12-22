@@ -10,6 +10,10 @@
   let autoSkipAds = true;
   let skipList = [];
 
+  const MIN_SPEED = 0.25;
+  const MAX_SPEED = 4;
+  const SPEED_STEP = 0.05;
+
   // Active track tracking states
   let playingSongKey = '';
   let currentVideoElement = null;
@@ -90,6 +94,8 @@
 
   function setupWatchers() {
     document.addEventListener('click', closeDropdownOnOutsideClick);
+    // On the way down, so YouTube Music doesn't act on the same key press
+    document.addEventListener('keydown', onShortcut, true);
     checkPage();
     setInterval(checkPage, PAGE_CHECK_MS);
   }
@@ -463,7 +469,7 @@
     const speedBtn = document.createElement('button');
     speedBtn.id = 'yt-speed-control-btn';
     speedBtn.className = 'yt-speed-control-btn';
-    speedBtn.title = 'Playback speed';
+    speedBtn.title = 'Playback speed (Alt+↑ / Alt+↓, Alt+0 for 1×)';
     
     const label = document.createElement('span');
     label.className = 'yt-speed-btn-label';
@@ -509,9 +515,9 @@
     const slider = document.createElement('input');
     slider.type = 'range';
     slider.id = 'yt-speed-dropdown-slider';
-    slider.min = '0.25';
-    slider.max = '4.00';
-    slider.step = '0.05';
+    slider.min = MIN_SPEED;
+    slider.max = MAX_SPEED;
+    slider.step = SPEED_STEP;
     slider.value = targetSpeed.toFixed(2);
 
     slider.addEventListener('input', (e) => {
@@ -568,6 +574,30 @@
       const dropdown = document.getElementById('yt-speed-dropdown');
       if (dropdown) dropdown.classList.add('hidden');
     }
+  }
+
+  // Alt+Up and Alt+Down change the speed, Alt+0 resets it
+  function onShortcut(e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isTyping(e)) return;
+
+    let speed;
+    if (e.code === 'ArrowUp') speed = targetSpeed + SPEED_STEP;
+    else if (e.code === 'ArrowDown') speed = targetSpeed - SPEED_STEP;
+    else if (e.code === 'Digit0') speed = 1;
+    else return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    // Rounded so that repeated steps don't drift
+    speed = Math.round(Math.min(Math.max(speed, MIN_SPEED), MAX_SPEED) * 100) / 100;
+    if (speed !== targetSpeed) updatePlaybackSpeed(speed, false);
+  }
+
+  // Alt with an arrow moves the cursor in text fields on a Mac
+  function isTyping(e) {
+    const el = e.composedPath()[0];
+    return el instanceof HTMLElement
+      && (el.isContentEditable || el.matches('textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"])'));
   }
 
   // Store the current speed for this song, or as the global speed
