@@ -21,7 +21,7 @@ const CHROME_PATHS = [
 const EXTENSION_ID = [...createHash('sha256').update(ROOT).digest('hex').slice(0, 32)]
   .map(c => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
 
-export async function launch() {
+export async function launch(extraArgs = []) {
   const executablePath = CHROME_PATHS.find(path => path && existsSync(path));
   if (!executablePath) throw new Error('Chromium not found. Set CHROME_PATH to its executable.');
   const browser = await puppeteer.launch({
@@ -32,7 +32,8 @@ export async function launch() {
       '--mute-audio',
       '--autoplay-policy=no-user-gesture-required',
       `--disable-extensions-except=${ROOT}`,
-      `--load-extension=${ROOT}`
+      `--load-extension=${ROOT}`,
+      ...extraArgs
     ]
   });
   return new Session(browser);

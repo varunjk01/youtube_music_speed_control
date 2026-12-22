@@ -44,6 +44,7 @@ Songs are matched by title and main artist (`Title - Artist`). Extra byline text
 - Records each song you play: how much of it you heard, how it ended, pauses, seeks, speed and whether you liked it. Ads aren't recorded.
 - The **History** tab downloads it all as JSON Lines or CSV, or deletes it.
 - The song that's playing is shown as in progress. It's added, and included in downloads, when the next one starts. If you close the tab partway through a song, it's added the next time you open YouTube Music.
+- **Stats** under it show the time you listened, about how much playing faster saved you, and your most played songs, artists and most skipped songs, for the last 30 days or all time. A skip is a song you left before halfway. Time saved is an estimate, because a play only records the speed it ended at.
 - What each field means is described in the [docs/listening-history.md](docs/listening-history.md#the-record).
 
 ### Backup
@@ -78,6 +79,7 @@ youtube_music_speed_control/
 └── popup/
     ├── popup.html              # Extension popup markup
     ├── backup.js               # Backup file format
+    ├── stats.js                # Stats from the listening history
     ├── popup.js                # Popup logic: settings, polling, speed dispatch, history export
     └── popup.css               # Popup styles
 ```
@@ -142,6 +144,7 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 ## Changelog
 
 ### Unreleased
+- **Added**: Stats from the listening history, in the **History** tab.
 - **Added**: Speeds for a whole artist, playlist or album, used by songs without a speed of their own.
 - **Added**: Change a saved speed right in the **Saved** tab, and search the list.
 - **Added**: Export and import of saved speeds, skip words and settings, in the **Saved** tab.
@@ -197,14 +200,6 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 - Auto ad-skip (mute + 16x + skip button clicker)
 - Keyword-based auto-skip blocklist
 - Injected playlist search bar
-
----
-
-## Roadmap
-
-| Feature | Description |
-|---------|-------------|
-| Stats Dashboard | Total playback time saved by running tracks at higher speeds |
 
 ---
 

@@ -56,9 +56,15 @@ Repeats need no field: they show up as back-to-back records with the same
   **Download JSON Lines**, **Download CSV**, a **Record listening** switch (off
   by default) and **Delete history** (click twice to confirm). Downloads are
   generated in the popup, so no `downloads` permission is needed.
+- **Stats**: worked out in the popup (`popup/stats.js`) each time the tab is
+  shown, from the same records. Time listened is `listenedSec` divided by
+  `speed`, and a skip is a play that ended as `changed` before half of
+  `durationSec` was heard.
 
 ## Known limits
 
+- Stats use the speed at the end of each play, so they're off for songs whose
+  speed was changed partway through.
 - `album` and `liked` are left empty if they can't be read from the player bar.
 - A song replaced within about a second of starting may be missed, most likely
   in a background tab.

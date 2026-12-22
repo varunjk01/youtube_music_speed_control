@@ -56,6 +56,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const historyDownloads = $('history-downloads');
   const historyDeleteBtn = $('history-delete-btn');
 
+  // Stats
+  const stats = $('stats');
+  const statsPeriods = document.querySelectorAll('input[name="stats-period"]');
+
   const MIN_SPEED = parseFloat(speedSlider.min);
   const MAX_SPEED = parseFloat(speedSlider.max);
 
@@ -716,6 +720,7 @@ document.addEventListener('DOMContentLoaded', () => {
       download(toCsv(await readHistory()), `listening-history-${today()}.csv`, 'text/csv');
     });
     confirmOnSecondClick(historyDeleteBtn, 'Click again to delete', deleteHistory);
+    statsPeriods.forEach(radio => radio.addEventListener('change', async () => renderStats(await readHistory())));
 
     // A long history takes a moment to read, so only when it's looked at
     const refresh = async () => renderHistory(await readHistory(), await readCurrentPlay());
@@ -760,6 +765,7 @@ document.addEventListener('DOMContentLoaded', () => {
     historyCount.textContent = !any ? 'Listening history'
       : plays.length === 1 ? '1 play' : `${plays.length.toLocaleString()} plays`;
     historyDownloads.hidden = !any;
+    renderStats(plays);
     historyDeleteBtn.hidden = !any;
 
     if (!any) {
@@ -772,6 +778,57 @@ document.addEventListener('DOMContentLoaded', () => {
     const first = day(plays[0]);
     const last = day(plays[plays.length - 1]);
     historyRange.textContent = first === last ? first : `${first} – ${last}`;
+  }
+
+  // Worked out in stats.js
+  function renderStats(allPlays) {
+    stats.hidden = allPlays.length === 0;
+    if (stats.hidden) return;
+
+    const days = parseInt(document.querySelector('input[name="stats-period"]:checked').value, 10);
+    const since = Number.isNaN(days) ? 0 : Date.now() - days * 24 * 60 * 60 * 1000;
+    const plays = allPlays.filter(play => Date.parse(play.startedAt) >= since);
+    $('stats-empty').hidden = plays.length > 0;
+    $('stats-body').hidden = plays.length === 0;
+    if (plays.length === 0) return;
+
+    const { listenedSec, savedSec, songs, artists, skipped } = Stats.summarize(plays);
+    $('stats-listened').textContent = duration(listenedSec);
+    $('stats-saved').textContent = `about ${duration(savedSec)}`;
+    $('stats-saved-row').hidden = savedSec < 60;
+    renderTop($('stats-songs'), songs, n => plural(n, 'play'));
+    renderTop($('stats-artists'), artists.map(({ artist, value }) => ({ title: artist, value })), duration);
+    renderTop($('stats-skipped'), skipped, n => plural(n, 'skip'));
+  }
+
+  function renderTop(list, entries, format) {
+    list.parentElement.hidden = entries.length === 0;
+    list.replaceChildren(...entries.map(({ title, artist, value }) => {
+      const row = document.createElement('li');
+      const name = document.createElement('div');
+      name.className = 'saved-name';
+      name.title = artist ? `${title} - ${artist}` : title;
+      const titleEl = document.createElement('div');
+      titleEl.textContent = title;
+      name.append(titleEl);
+      if (artist) {
+        const artistEl = document.createElement('div');
+        artistEl.className = 'saved-detail';
+        artistEl.textContent = artist;
+        name.append(artistEl);
+      }
+      const valueEl = document.createElement('span');
+      valueEl.className = 'stats-value';
+      valueEl.textContent = format(value);
+      row.append(name, valueEl);
+      return row;
+    }));
+  }
+
+  function duration(seconds) {
+    const minutes = Math.round(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+    return hours ? `${hours.toLocaleString()} h ${minutes % 60} min` : `${minutes} min`;
   }
 
   function toJsonLines(plays) {
