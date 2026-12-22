@@ -1,9 +1,9 @@
 # Listening history
 
-The extension records each song played on YouTube Music and exports the records
-from the popup as JSON Lines or CSV. Ads aren't recorded. The data stays in the
-browser until it's downloaded, and nothing is changed in the YouTube Music
-account.
+When recording is turned on, the extension records each song played on YouTube
+Music and exports the records from the popup as JSON Lines or CSV. Recording is
+off by default. Ads aren't recorded. The data stays in the browser until it's
+downloaded, and nothing is changed in the YouTube Music account.
 
 ## The record
 
@@ -53,7 +53,7 @@ Repeats need no field: they show up as back-to-back records with the same
   a new play of the same song; otherwise it's a seek.
 - **Popup**: the **History** tab shows the number of plays, the date range and
   the song in progress (not part of downloads until it's finished). It has
-  **Download JSON Lines**, **Download CSV**, a **Record listening** switch (on
+  **Download JSON Lines**, **Download CSV**, a **Record listening** switch (off
   by default) and **Delete history** (click twice to confirm). Downloads are
   generated in the popup, so no `downloads` permission is needed.
 

@@ -480,10 +480,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     chrome.storage.local.get(['recordHistory'], (data) => {
-      recordHistoryCheckbox.checked = data.recordHistory !== false;
+      recordHistoryCheckbox.checked = data.recordHistory === true;
     });
     recordHistoryCheckbox.addEventListener('change', () => {
       chrome.storage.local.set({ recordHistory: recordHistoryCheckbox.checked });
+      refresh();
     });
 
     $('history-jsonl-btn').addEventListener('click', async () => {
@@ -541,7 +542,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!any) {
       historyRange.textContent = current ? 'No finished plays yet.'
-        : 'Nothing recorded yet. Play a song on YouTube Music to start.';
+        : recordHistoryCheckbox.checked ? 'Nothing recorded yet. Play a song on YouTube Music to start.'
+        : 'Nothing recorded yet. Turn on “Record listening” to start.';
       return;
     }
     const day = (play) => new Date(play.startedAt).toLocaleDateString(undefined, { dateStyle: 'medium' });

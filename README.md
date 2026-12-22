@@ -1,6 +1,6 @@
 # YT Music Speed Controller & Smart Controls
 
-A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips ads, skips songs you don't want to hear, adds a search bar to playlists, and keeps a listening history you can export. Built with Manifest V3.
+A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips ads, skips songs you don't want to hear, adds a search bar to playlists, and can record a listening history for you to export. Built with Manifest V3.
 
 ---
 
@@ -31,8 +31,9 @@ Songs are matched by title and main artist (`Title - Artist`). Extra byline text
 - A song whose title or artist contains one of them is skipped when it starts, including the song that's playing when you add the word.
 
 ### Listening history
+- Off by default. Turn on **Record listening** in the **History** tab of the popup to start.
 - Records each song you play: how much of it you heard, how it ended, pauses, seeks, speed and whether you liked it. Ads aren't recorded.
-- The **History** tab of the popup downloads it all as JSON Lines or CSV, turns recording off, or deletes it.
+- The **History** tab downloads it all as JSON Lines or CSV, or deletes it.
 - The song that's playing is shown as in progress. It's added, and included in downloads, when the next one starts. If you close the tab partway through a song, it's added the next time you open YouTube Music.
 - What each field means is described in the [docs/listening-history.md](docs/listening-history.md#the-record).
 
@@ -111,7 +112,7 @@ The extension has these parts:
 ## Changelog
 
 ### Unreleased
-- **Added**: Listening history, with a **History** tab to download it as JSON Lines or CSV.
+- **Added**: Listening history, with a **History** tab to download it as JSON Lines or CSV. Off by default.
 - **Changed**: Songs set to `1×` are no longer saved, since that's the speed they play at anyway. Ones saved earlier are removed.
 
 ### v1.3.1 — Cleaner interface

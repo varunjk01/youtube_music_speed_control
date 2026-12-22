@@ -23,7 +23,7 @@ var ListeningHistory = (() => {
 
   const hasStorage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
 
-  let enabled = true;
+  let enabled = false;    // off until it's turned on in the popup
   let track = null;       // song that's playing, kept even while recording is off
   let play = null;        // play in progress
   let before = null;      // the play before a jump back to the start, until it settles
@@ -34,10 +34,10 @@ var ListeningHistory = (() => {
   function init() {
     if (!hasStorage) return;
 
-    chrome.storage.local.get(['recordHistory'], (data) => setEnabled(data.recordHistory !== false));
+    chrome.storage.local.get(['recordHistory'], (data) => setEnabled(data.recordHistory === true));
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.recordHistory) {
-        setEnabled(changes.recordHistory.newValue !== false);
+        setEnabled(changes.recordHistory.newValue === true);
       }
     });
     window.addEventListener('pagehide', saveCurrent);
