@@ -59,6 +59,7 @@ youtube_music_speed_control/
 │   ├── content.js              # Core logic: speed control, ad-skip, playlist search
 │   └── content.css             # Injected styles for inline UI elements
 ├── docs/                       # How the listening history works
+├── tests/                      # Browser tests, see Development
 └── popup/
     ├── popup.html              # Extension popup markup
     ├── popup.js                # Popup logic: settings, polling, speed dispatch, history export
@@ -106,6 +107,19 @@ The extension has these parts:
 2. Reads `chrome.storage.local` for a saved speed under that key
 3. Applies the saved speed (or `1.00x` if none saved)
 4. When you change speed → saved immediately back to storage under the same key (or removed, if it's `1.00x`)
+
+---
+
+## Development
+
+The extension has no build step and no runtime dependencies. The tests load it in Chromium against a stand-in for YouTube Music, so they need no account:
+
+```bash
+npm install
+npm test
+```
+
+They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewhere else. Google Chrome won't work, because it no longer loads extensions from the command line.
 
 ---
 
