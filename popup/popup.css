@@ -459,6 +459,37 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   font-variant-numeric: tabular-nums;
 }
 
+/* Looks like plain text until it's pointed at or focused */
+.saved-speed-input {
+  -moz-appearance: textfield;
+  appearance: textfield;
+  width: 38px;
+  padding: 3px 2px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  text-align: right;
+}
+
+.saved-speed-input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.saved-speed-input:hover {
+  border-color: var(--line);
+}
+
+.saved-speed-input:focus {
+  outline: none;
+  background: var(--raised);
+  border-color: var(--amber);
+}
+
+#saved-search {
+  width: 100%;
+  margin: 4px 0;
+}
+
 .remove-btn {
   background: none;
   border: 0;
@@ -547,17 +578,20 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .add-row input {
   flex: 1;
   min-width: 0;
+}
+
+.text-input {
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 6px 9px;
 }
 
-.add-row input::placeholder {
+.text-input::placeholder {
   color: var(--muted);
 }
 
-.add-row input:focus {
+.text-input:focus {
   outline: none;
   border-color: var(--amber);
 }

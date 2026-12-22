@@ -35,6 +35,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const savedList = $('saved-list');
   const savedEmpty = $('saved-empty');
   const savedClearBtn = $('saved-clear-btn');
+  const savedSearch = $('saved-search');
+  const savedNoMatch = $('saved-no-match');
+  const SEARCH_FROM = 10; // songs
 
   // Backup
   const backupStatus = $('backup-status');
@@ -381,6 +384,8 @@ document.addEventListener('DOMContentLoaded', () => {
       chrome.storage.local.set({ songSpeeds: {} }, reloadTabs);
     });
 
+    savedSearch.addEventListener('input', filterSaved);
+
     if (!hasStorage) {
       renderSavedSpeeds({});
       return;
@@ -406,6 +411,17 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderSavedSpeeds(songSpeeds) {
     const songs = Object.keys(songSpeeds).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
+    // With the same songs, only the numbers can have changed. Keeping the rows
+    // keeps the focus while someone tabs through them.
+    const rows = [...savedList.children];
+    if (rows.length === songs.length && rows.every((row, i) => row.dataset.key === songs[i])) {
+      rows.forEach(row => {
+        const input = row.querySelector('input');
+        if (input !== document.activeElement) input.value = songSpeeds[row.dataset.key].toFixed(2);
+      });
+      return;
+    }
+
     savedTitle.textContent = 'Saved speeds';
     if (songs.length) {
       const count = document.createElement('span');
@@ -415,46 +431,92 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     savedClearBtn.hidden = songs.length === 0;
     savedEmpty.hidden = songs.length > 0;
+    savedSearch.hidden = songs.length < SEARCH_FROM;
+    if (savedSearch.hidden) savedSearch.value = '';
 
-    savedList.replaceChildren(...songs.map(key => {
-      const { title, artist } = splitSongKey(key);
-
-      const row = document.createElement('li');
-      row.className = 'saved-row';
-
-      const name = document.createElement('div');
-      name.className = 'saved-name';
-      name.title = key;
-      const titleEl = document.createElement('div');
-      titleEl.textContent = title;
-      name.append(titleEl);
-      if (artist) {
-        const artistEl = document.createElement('div');
-        artistEl.className = 'saved-artist';
-        artistEl.textContent = artist;
-        name.append(artistEl);
-      }
-
-      const speed = document.createElement('span');
-      speed.className = 'saved-speed';
-      speed.textContent = `${parseFloat(songSpeeds[key]).toFixed(2)}×`;
-
-      const remove = document.createElement('button');
-      remove.className = 'remove-btn';
-      remove.textContent = '×';
-      remove.setAttribute('aria-label', `Forget the speed for ${title}`);
-      remove.addEventListener('click', () => removeSavedSpeed(key));
-
-      row.append(name, speed, remove);
-      return row;
-    }));
+    savedList.replaceChildren(...songs.map(key => savedRow(key, songSpeeds[key])));
+    filterSaved();
   }
 
-  function removeSavedSpeed(key) {
+  function savedRow(key, savedSpeed) {
+    const { title, artist } = splitSongKey(key);
+
+    const row = document.createElement('li');
+    row.className = 'saved-row';
+    row.dataset.key = key;
+
+    const name = document.createElement('div');
+    name.className = 'saved-name';
+    name.title = key;
+    const titleEl = document.createElement('div');
+    titleEl.textContent = title;
+    name.append(titleEl);
+    if (artist) {
+      const artistEl = document.createElement('div');
+      artistEl.className = 'saved-artist';
+      artistEl.textContent = artist;
+      name.append(artistEl);
+    }
+
+    const speed = document.createElement('span');
+    speed.className = 'saved-speed';
+    speed.append(speedInput(key, title, savedSpeed), '×');
+
+    const remove = document.createElement('button');
+    remove.className = 'remove-btn';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', `Forget the speed for ${title}`);
+    remove.addEventListener('click', () => storeSavedSpeed(key, 1));
+
+    row.append(name, speed, remove);
+    return row;
+  }
+
+  function speedInput(key, title, savedSpeed) {
+    let stored = savedSpeed;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.className = 'saved-speed-input';
+    input.min = MIN_SPEED;
+    input.max = MAX_SPEED;
+    input.step = speedSlider.step;
+    input.value = savedSpeed.toFixed(2);
+    input.setAttribute('aria-label', `Speed for ${title}`);
+
+    const store = () => {
+      const typed = parseFloat(input.value);
+      if (Number.isNaN(typed)) return;
+      const speed = Math.round(Math.min(Math.max(typed, MIN_SPEED), MAX_SPEED) * 100) / 100;
+      // 1× removes the song, so not while the arrow keys may be passing it
+      if (speed === stored || (speed === 1 && document.activeElement === input)) return;
+      stored = speed;
+      storeSavedSpeed(key, speed);
+    };
+    input.addEventListener('click', () => input.select());
+    input.addEventListener('change', store);
+    input.addEventListener('focus', () => { stored = parseFloat(input.value); });
+    input.addEventListener('blur', () => {
+      store();
+      input.value = stored.toFixed(2);
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+    return input;
+  }
+
+  function filterSaved() {
+    const query = savedSearch.value.toLowerCase().trim();
+    const rows = [...savedList.children];
+    rows.forEach(row => { row.hidden = !row.dataset.key.toLowerCase().includes(query); });
+    savedNoMatch.hidden = rows.length === 0 || rows.some(row => !row.hidden);
+  }
+
+  // 1× is what songs play at anyway, so that removes it
+  function storeSavedSpeed(key, speed) {
     // Re-read first so a speed saved since the last render isn't lost
     chrome.storage.local.get(['songSpeeds'], (data) => {
       const songSpeeds = data.songSpeeds || {};
-      delete songSpeeds[key];
+      if (speed === 1) delete songSpeeds[key];
+      else songSpeeds[key] = speed;
       chrome.storage.local.set({ songSpeeds }, reloadTabs);
     });
   }

@@ -19,7 +19,7 @@ Choose one of three modes under **Remember speed** in the popup:
 - **All songs**: every song plays at the same speed. Switching to this mode keeps the speed that's playing.
 - **Off**: the speed carries over from song to song but isn't saved.
 
-The **Saved** tab lists every song with a saved speed. You can remove one or clear them all. Setting a song back to `1×` removes it from the list.
+The **Saved** tab lists every song with a saved speed. Click a speed to change it, without having to play the song. You can remove one or clear them all, and search the list once it has 10 songs. Setting a song back to `1×` removes it from the list.
 
 Songs are matched by title and main artist (`Title - Artist`). Extra byline text such as `• Album • Year` is ignored, so a saved speed is found again on every visit.
 
@@ -134,6 +134,7 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 ## Changelog
 
 ### Unreleased
+- **Added**: Change a saved speed right in the **Saved** tab, and search the list.
 - **Added**: Export and import of saved speeds, skip words and settings, in the **Saved** tab.
 - **Fixed**: With YouTube Music open in several tabs, changing a setting only reached the active one.
 - **Changed**: Skip words match whole words only. Adding "live" used to skip "Alive" and "Oliver" too. If you relied on part of a word, add the full word instead.
@@ -194,7 +195,6 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 
 | Feature | Description |
 |---------|-------------|
-| Edit Saved Speeds | Change a saved speed from the Saved tab without playing the song |
 | Speed Profiles | Named presets (e.g. "Podcasts = 1.75x") that can be applied to entire playlists or genres |
 | Stats Dashboard | Total playback time saved by running tracks at higher speeds |
 

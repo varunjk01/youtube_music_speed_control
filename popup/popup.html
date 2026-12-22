@@ -84,7 +84,9 @@
         <h2 id="saved-title">Saved speeds</h2>
         <button class="text-btn" id="saved-clear-btn" hidden>Clear all</button>
       </div>
+      <input type="search" class="text-input" id="saved-search" placeholder="Search saved songs" aria-label="Search saved songs" autocomplete="off" hidden>
       <ul class="saved-list" id="saved-list"></ul>
+      <p class="empty" id="saved-no-match" hidden>No saved song matches.</p>
       <p class="empty" id="saved-empty">Nothing saved yet. With “Per song” on, any speed other than 1× you set while a song plays is saved here.</p>
 
       <div class="backup">
@@ -113,7 +115,7 @@
         <h2>Skip songs and artists</h2>
         <p class="hint">A song is skipped when its title or artist contains any of these. Whole words only, so “live” doesn’t skip “Alive”.</p>
         <form class="add-row" id="skip-form">
-          <input type="text" id="skip-input" placeholder="Artist or song name" aria-label="Artist or song name" autocomplete="off">
+          <input type="text" class="text-input" id="skip-input" placeholder="Artist or song name" aria-label="Artist or song name" autocomplete="off">
           <button type="submit" class="btn">Add</button>
         </form>
         <p class="field-error" id="skip-error" hidden></p>
