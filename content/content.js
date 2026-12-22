@@ -1,4 +1,4 @@
-// YT Music Speed Control & Smart Controls - Content Script
+// Speed Controller for YouTube Music - Content Script
 
 (function () {
   // Speed preferences
@@ -20,8 +20,6 @@
   // Playlist or album the song plays from, '' if none
   let playingPlaylistId = '';
   let currentVideoElement = null;
-
-  let playlistFilterTimer = null;
 
   // Flag: true once loadTrackSpeed() has completed for the current track
   let speedReady = false;
@@ -103,9 +101,6 @@
   const watchPlayerState = createWatcher(onPlayerStateChange, {
     attributes: true, attributeFilter: ['class']
   });
-  const watchPlaylistRows = createWatcher(schedulePlaylistFilter, {
-    childList: true, subtree: true
-  });
 
   function setupWatchers() {
     document.addEventListener('click', closeDropdownOnOutsideClick);
@@ -164,10 +159,6 @@
     }
 
     injectSpeedController();
-    injectPlaylistSearchBar();
-
-    const firstRow = document.querySelector('ytmusic-playlist-shelf-renderer ytmusic-responsive-list-item-renderer');
-    watchPlaylistRows(firstRow ? firstRow.parentElement : null);
   }
 
   function onPlayerStateChange() {
@@ -357,112 +348,7 @@
   }
 
   // ==========================================================================
-  // 5. Injected Playlist Search Engine
-  // ==========================================================================
-  function injectPlaylistSearchBar() {
-    const shelf = document.querySelector('ytmusic-playlist-shelf-renderer');
-    if (!shelf) return;
-
-    const existing = document.getElementById('yt-playlist-search-container');
-    if (existing) {
-      // YouTube Music can reuse the same shelf when you open another playlist,
-      // which would otherwise carry the old search over to it
-      if (existing.dataset.page !== location.href) {
-        existing.dataset.page = location.href;
-        const input = existing.querySelector('input');
-        if (input && input.value) {
-          input.value = '';
-          keepPlaylistFiltered();
-        }
-      }
-      return;
-    }
-
-    // Create Search Bar Elements
-    const searchContainer = document.createElement('div');
-    searchContainer.id = 'yt-playlist-search-container';
-    searchContainer.className = 'yt-playlist-search-container';
-    searchContainer.dataset.page = location.href;
-
-    // SVG Search Icon
-    searchContainer.innerHTML = `
-      <svg class="yt-playlist-search-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-      </svg>
-    `;
-
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.id = 'yt-playlist-search-input';
-    input.className = 'yt-playlist-search-input';
-    input.placeholder = 'Search this playlist';
-
-    const countSpan = document.createElement('span');
-    countSpan.className = 'yt-playlist-search-count';
-    
-    // Calculate initial count
-    const rows = shelf.querySelectorAll('ytmusic-responsive-list-item-renderer');
-    countSpan.textContent = trackCount(rows.length);
-
-    searchContainer.appendChild(input);
-    searchContainer.appendChild(countSpan);
-
-    // Prepend search bar as first element inside the playlist shelf
-    shelf.insertBefore(searchContainer, shelf.firstChild);
-
-    // Event listener for typing
-    input.addEventListener('input', () => {
-      keepPlaylistFiltered();
-    });
-  }
-
-  function trackCount(n) {
-    return n === 1 ? '1 song' : `${n} songs`;
-  }
-
-  // Rows load in bursts while scrolling, so filter at most every 100ms. A pending
-  // run is never postponed, or steady row updates could hold it off indefinitely.
-  function schedulePlaylistFilter() {
-    if (playlistFilterTimer !== null) return;
-    playlistFilterTimer = setTimeout(() => {
-      playlistFilterTimer = null;
-      keepPlaylistFiltered();
-    }, 100);
-  }
-
-  function keepPlaylistFiltered() {
-    const input = document.getElementById('yt-playlist-search-input');
-    if (!input) return;
-
-    const query = input.value.toLowerCase().trim();
-    const shelf = document.querySelector('ytmusic-playlist-shelf-renderer');
-    if (!shelf) return;
-
-    const rows = shelf.querySelectorAll('ytmusic-responsive-list-item-renderer');
-    let visibleCount = 0;
-
-    rows.forEach(row => {
-      const text = row.textContent.toLowerCase();
-      if (text.includes(query)) {
-        row.style.display = '';
-        visibleCount++;
-      } else {
-        row.style.display = 'none';
-      }
-    });
-
-    const counter = shelf.querySelector('.yt-playlist-search-count');
-    if (counter) {
-      if (query === '') {
-        counter.textContent = trackCount(rows.length);
-      } else {
-        counter.textContent = `${visibleCount} of ${rows.length}`;
-      }
-    }
-  }
-
-  // ==========================================================================
-  // 7. Injected Buttons Setup (Player controls bar)
+  // 5. Injected Buttons Setup (Player controls bar)
   // ==========================================================================
   function injectSpeedController() {
     const controlsContainer = document.querySelector('ytmusic-player-bar .right-controls-buttons');
@@ -745,7 +631,7 @@
   }
 
   // ==========================================================================
-  // 8. Runtime Messaging listener (Coordinates with popup)
+  // 6. Runtime Messaging listener (Coordinates with popup)
   // ==========================================================================
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

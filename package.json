@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "package": "mkdir -p dist && git archive --format=zip -o dist/speed-controller.zip HEAD manifest.json LICENSE icons content shared popup",
     "test": "node --test --test-concurrency=8 \"tests/*.test.js\""
   },
   "devDependencies": {

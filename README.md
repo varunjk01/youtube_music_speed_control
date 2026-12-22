@@ -1,6 +1,8 @@
-# YT Music Speed Controller & Smart Controls
+# Speed Controller for YouTube Music
 
-A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips songs you don't want to hear, adds a search bar to playlists, and can record a listening history for you to export. Built with Manifest V3.
+A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips songs you don't want to hear, and can record a listening history for you to export. Built with Manifest V3.
+
+This extension isn't made by, affiliated with or endorsed by YouTube or Google. YouTube Music is a trademark of Google LLC.
 
 ---
 
@@ -46,10 +48,6 @@ Songs are matched by title and main artist (`Title - Artist`). Extra byline text
 - **Export** in the **Saved** tab puts your saved speeds, skip words and settings in one file. The listening history isn't part of it.
 - **Import** adds a backup to what you have. If a song is in both, the backup's speed is used. It opens in a tab, because the popup can close when you choose a file.
 
-### Playlist search
-- Adds a search bar to the top of playlist and album pages.
-- Typing hides the songs that don't match and shows how many do.
-
 ---
 
 ## Project Structure
@@ -67,9 +65,10 @@ youtube_music_speed_control/
 ├── content/
 │   ├── history.js              # Listening history recorder
 │   ├── page.js                 # Reads the video ID from YouTube Music's player
-│   ├── content.js              # Core logic: speed control, song skipping, playlist search
+│   ├── content.js              # Core logic: speed control, song skipping
 │   └── content.css             # Injected styles for inline UI elements
 ├── docs/                       # How the listening history works
+├── store/                      # Chrome Web Store listing, privacy policy, screenshots
 ├── tests/                      # Browser tests, see Development
 └── popup/
     ├── popup.html              # Extension popup markup
@@ -110,7 +109,7 @@ The extension has these parts:
 
 | Layer | File | Responsibility |
 |-------|------|----------------|
-| **Content Script** | `content/content.js` | Watches the player bar, player state and playlist rows for changes (plus a light check every 2s in case YouTube Music replaces them), injects UI into the player bar, applies `video.playbackRate`, reads/writes `chrome.storage.local` |
+| **Content Script** | `content/content.js` | Watches the player bar and player state for changes (plus a light check every 2s in case YouTube Music replaces them), injects UI into the player bar, applies `video.playbackRate`, reads/writes `chrome.storage.local` |
 | **History recorder** | `content/history.js` | Told by `content.js` about song changes and playback; works out each play and stores it in `chrome.storage.local`, one key per month |
 | **Page script** | `content/page.js` | Runs in YouTube Music's own page to read the video ID from its player, which a content script can't reach |
 | **Popup** | `popup/popup.js` | Sends `chrome.tabs.sendMessage` to the content script to get status and dispatch speed changes; manages settings UI; builds the history downloads |
@@ -134,11 +133,15 @@ npm test
 
 They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewhere else. Google Chrome won't work, because it no longer loads extensions from the command line.
 
+To build the ZIP for the Chrome Web Store from the last commit, run `npm run package`. The store listing text, privacy policy and screenshots are in `store/`.
+
 ---
 
 ## Changelog
 
 ### v1.4.0 — Artist speeds, shortcuts and stats
+- **Changed**: The extension is now called Speed Controller for YouTube Music.
+- **Removed**: The playlist search bar.
 - **Removed**: Skipping ads. Ads play normally, and still aren't treated as songs.
 - **Changed**: Needs Chrome 112 or newer.
 - **Added**: Stats from the listening history, in the **History** tab.
