@@ -51,7 +51,7 @@ test('an export brings everything back after the extension is reinstalled', asyn
   const everything = {
     songSpeeds: { [KEY]: 1.5, 'Song B - Artist Two': 1 }, artistSpeeds: { 'Artist Two': 1.25 },
     playlistSpeeds: { PL1: { speed: 2, name: 'Podcasts' } }, skipList: ['live', 'Artist X'],
-    rememberSpeedPerSong: false, rememberSpeed: true, preferredSpeed: 1.25, autoSkipAds: false, keepPitch: false
+    rememberSpeedPerSong: false, rememberSpeed: true, preferredSpeed: 1.25, keepPitch: false
   };
   await setStorage(popup, { ...everything, 'history:2026-12': [], recordHistory: true });
   await showSaved();

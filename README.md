@@ -1,6 +1,6 @@
 # YT Music Speed Controller & Smart Controls
 
-A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips ads, skips songs you don't want to hear, adds a search bar to playlists, and can record a listening history for you to export. Built with Manifest V3.
+A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips songs you don't want to hear, adds a search bar to playlists, and can record a listening history for you to export. Built with Manifest V3.
 
 ---
 
@@ -28,11 +28,6 @@ The **Saved** tab lists every saved speed. Click one to change it, without havin
 - They apply when **Remember speed** is set to **Per song**.
 
 Songs are matched by title and main artist (`Title - Artist`). Extra byline text such as `• Album • Year` is ignored, so a saved speed is found again on every visit.
-
-### Skipping ads
-- Mutes ads and plays them at `16×`.
-- Presses YouTube Music's **Skip** button as soon as it appears.
-- Restores the song's speed and your mute setting when the ad ends.
 
 ### Skipping songs and artists
 - Add words in the **Skipping** tab of the popup, such as an artist's name or "live".
@@ -72,7 +67,7 @@ youtube_music_speed_control/
 ├── content/
 │   ├── history.js              # Listening history recorder
 │   ├── page.js                 # Reads the video ID from YouTube Music's player
-│   ├── content.js              # Core logic: speed control, ad-skip, playlist search
+│   ├── content.js              # Core logic: speed control, song skipping, playlist search
 │   └── content.css             # Injected styles for inline UI elements
 ├── docs/                       # How the listening history works
 ├── tests/                      # Browser tests, see Development
@@ -144,6 +139,7 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 ## Changelog
 
 ### v1.4.0 — Artist speeds, shortcuts and stats
+- **Removed**: Skipping ads. Ads play normally, and still aren't treated as songs.
 - **Changed**: Needs Chrome 112 or newer.
 - **Added**: Stats from the listening history, in the **History** tab.
 - **Added**: Speeds for a whole artist, playlist or album, used by songs without a speed of their own.

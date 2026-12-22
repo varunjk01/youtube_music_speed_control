@@ -6,7 +6,7 @@ var Backup = (() => {
   const MIN_SPEED = 0.25;
   const MAX_SPEED = 4;
 
-  const SWITCHES = ['rememberSpeedPerSong', 'rememberSpeed', 'autoSkipAds', 'keepPitch'];
+  const SWITCHES = ['rememberSpeedPerSong', 'rememberSpeed', 'keepPitch'];
   const KEYS = [...SavedSpeeds.KEYS, 'skipList', 'preferredSpeed', ...SWITCHES];
 
   // data is what's in storage under KEYS

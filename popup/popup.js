@@ -28,7 +28,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const applyPlaylist = $('apply-playlist');
 
   // Skipping
-  const autoSkipAdsCheckbox = $('auto-skip-ads');
   const skipForm = $('skip-form');
   const skipInput = $('skip-input');
   const skipError = $('skip-error');
@@ -328,7 +327,6 @@ document.addEventListener('DOMContentLoaded', () => {
       'rememberSpeed',
       'rememberSpeedPerSong',
       'keepPitch',
-      'autoSkipAds',
       'skipList'
     ], (data) => {
       const perSong = data.rememberSpeedPerSong !== false;
@@ -343,7 +341,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       keepPitchCheckbox.checked = data.keepPitch !== false;
-      autoSkipAdsCheckbox.checked = data.autoSkipAds !== false;
 
       skipList = data.skipList || [];
       renderSkipList();
@@ -366,8 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const mode = memoryMode();
     const settings = {
       rememberSpeedPerSong: mode === 'song',
-      rememberSpeed: mode === 'global',
-      autoSkipAds: autoSkipAdsCheckbox.checked
+      rememberSpeed: mode === 'global'
     };
 
     // Switching to "All songs" keeps the speed that's playing now, rather
@@ -382,8 +378,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // Skipping
   // --------------------------------------------------------------------------
   function initSkipping() {
-    autoSkipAdsCheckbox.addEventListener('change', saveSettings);
-
     skipForm.addEventListener('submit', (e) => {
       e.preventDefault();
       addSkipWord();

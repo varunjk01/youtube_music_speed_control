@@ -38,15 +38,17 @@ test('changing the speed saves it for the song, and 1x removes it', async () => 
   await untilEqual(() => getStorage(popup, 'songSpeeds'), {});
 });
 
-test('ads are muted and sped up, then the song is restored', async () => {
+test('ads play normally, and the song gets its speed back afterwards', async () => {
   await setStorage(popup, { songSpeeds: { 'Song A - Artist One': 1.5 } });
   music = await session.openMusic();
   await playSong(music, SONG_A);
   await untilEqual(rate, 1.5);
+  // YouTube Music plays ads at 1x in the same video element
   await setAd(music, true);
-  await untilEqual(rate, 16, 'speed during ad');
-  assert.equal(await video(music, 'muted'), true);
+  await music.evaluate(() => { document.querySelector('video').playbackRate = 1; });
+  await sleep(2500); // longer than the regular page check
+  assert.equal(await rate(), 1);
+  assert.equal(await video(music, 'muted'), false);
   await setAd(music, false);
   await untilEqual(rate, 1.5, 'speed after ad');
-  assert.equal(await video(music, 'muted'), false);
 });

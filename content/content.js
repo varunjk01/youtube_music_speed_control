@@ -8,7 +8,6 @@
   
   // Audio enhancements settings
   let keepPitch = true;
-  let autoSkipAds = true;
   let skipList = [];
 
   const MIN_SPEED = 0.25;
@@ -24,11 +23,6 @@
 
   let playlistFilterTimer = null;
 
-  // Runs only while an ad is being skipped, null otherwise
-  let adTimer = null;
-  // Whether the video was already muted when the ad started, restored afterwards
-  let mutedBeforeAd = false;
-
   // Flag: true once loadTrackSpeed() has completed for the current track
   let speedReady = false;
 
@@ -41,7 +35,6 @@
   // How often to check whether YouTube Music has replaced an element we use.
   // Everything time-sensitive is event-driven, see setupWatchers().
   const PAGE_CHECK_MS = 2000;
-  const AD_CHECK_MS = 500;
 
   // 1. Load preferences from local storage and start watching the page
   function loadSettingsAndSetup() {
@@ -60,13 +53,11 @@
       'rememberSpeed',
       'rememberSpeedPerSong',
       'keepPitch',
-      'autoSkipAds',
       'skipList'
     ], (data) => {
       rememberSpeedPerSong = data.rememberSpeedPerSong !== false;
       rememberSpeedGlobally = data.rememberSpeed === true;
       keepPitch = data.keepPitch !== false;
-      autoSkipAds = data.autoSkipAds !== false;
       skipList = data.skipList || [];
       onDone();
     });
@@ -77,8 +68,6 @@
     const oldSkipList = JSON.stringify(skipList);
     readSettings(() => {
       applyPitch();
-      // Auto-skip may have been switched on or off during an ad
-      handleAds();
       // A word added for the song that's playing now should skip it too
       if (JSON.stringify(skipList) !== oldSkipList && playingSongKey && !songChangePending && !isAdActive()) {
         checkAutoSkipBlocklist(getTrackInfo());
@@ -182,7 +171,8 @@
   }
 
   function onPlayerStateChange() {
-    handleAds();
+    // Put the song's speed back as soon as an ad ends
+    if (speedReady) applySpeed();
     checkSongChange();
   }
 
@@ -294,43 +284,11 @@
   }
 
   // ==========================================================================
-  // 3. Ad-Skipper Engine
+  // 3. Ad detection, so that ads aren't treated as songs
   // ==========================================================================
   function isAdActive() {
     const player = document.querySelector('.html5-video-player');
     return player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'));
-  }
-
-  // Called on every player state change, even when auto-skip is off, so that
-  // disabling it mid-ad still restores audio and speed
-  function handleAds() {
-    const video = document.querySelector('video');
-    if (!video) return;
-
-    if (autoSkipAds && isAdActive()) {
-      if (adTimer === null) {
-        // Remember the user's own mute state, and keep checking until the ad
-        // ends because the Skip button only appears partway through
-        mutedBeforeAd = video.muted;
-        adTimer = setInterval(handleAds, AD_CHECK_MS);
-      }
-
-      // Mute and speed through the ad
-      video.muted = true;
-      if (video.playbackRate !== 16.0) {
-        video.playbackRate = 16.0;
-      }
-
-      const skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern');
-      if (skipBtn) skipBtn.click();
-    } else if (adTimer !== null) {
-      // Restore normal playback state after the ad ends (or auto-skip is
-      // switched off mid-ad), keeping the mute state the user had before it
-      clearInterval(adTimer);
-      adTimer = null;
-      video.muted = mutedBeforeAd;
-      video.playbackRate = targetSpeed;
-    }
   }
 
   // ==========================================================================

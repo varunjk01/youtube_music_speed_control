@@ -587,7 +587,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   background: var(--amber-ink);
 }
 
-.blocklist,
 .history,
 .stats,
 .backup {
