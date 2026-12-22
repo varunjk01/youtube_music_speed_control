@@ -143,7 +143,8 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 
 ## Changelog
 
-### Unreleased
+### v1.4.0 — Artist speeds, shortcuts and stats
+- **Changed**: Needs Chrome 112 or newer.
 - **Added**: Stats from the listening history, in the **History** tab.
 - **Added**: Speeds for a whole artist, playlist or album, used by songs without a speed of their own.
 - **Added**: Change a saved speed right in the **Saved** tab, and search the list.

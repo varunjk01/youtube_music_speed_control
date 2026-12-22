@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Music Speed Controller",
-  "version": "1.3.1",
+  "version": "1.4.0",
+  "minimum_chrome_version": "112",
   "description": "Set the playback speed on YouTube Music and remember it per song.",
   "permissions": [
     "storage",
