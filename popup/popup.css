@@ -19,6 +19,8 @@
 
 body {
   width: 320px;
+  /* Centered when it's opened in a tab, see startImport() */
+  margin: 0 auto;
   background: var(--bg);
   color: var(--text);
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
@@ -524,13 +526,15 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 
 .blocklist,
-.history {
+.history,
+.backup {
   border-top: 1px solid var(--line);
   margin-top: 14px;
   padding-top: 14px;
 }
 
-.blocklist .hint {
+.blocklist .hint,
+.backup .hint {
   margin-top: 2px;
 }
 
@@ -595,15 +599,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   font-size: 14px;
 }
 
-/* History */
-
-.history-downloads {
+.btn-row {
   display: flex;
   gap: 6px;
   margin-top: 10px;
 }
 
-.history-downloads .btn {
+.btn-row .btn {
   flex: 1;
   padding: 6px 8px;
   font-size: 12px;

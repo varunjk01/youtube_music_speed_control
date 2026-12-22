@@ -40,6 +40,10 @@ Songs are matched by title and main artist (`Title - Artist`). Extra byline text
 - The song that's playing is shown as in progress. It's added, and included in downloads, when the next one starts. If you close the tab partway through a song, it's added the next time you open YouTube Music.
 - What each field means is described in the [docs/listening-history.md](docs/listening-history.md#the-record).
 
+### Backup
+- **Export** in the **Saved** tab puts your saved speeds, skip words and settings in one file. The listening history isn't part of it.
+- **Import** adds a backup to what you have. If a song is in both, the backup's speed is used. It opens in a tab, because the popup can close when you choose a file.
+
 ### Playlist search
 - Adds a search bar to the top of playlist and album pages.
 - Typing hides the songs that don't match and shows how many do.
@@ -65,6 +69,7 @@ youtube_music_speed_control/
 ├── tests/                      # Browser tests, see Development
 └── popup/
     ├── popup.html              # Extension popup markup
+    ├── backup.js               # Backup file format
     ├── popup.js                # Popup logic: settings, polling, speed dispatch, history export
     └── popup.css               # Popup styles
 ```
@@ -129,6 +134,8 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 ## Changelog
 
 ### Unreleased
+- **Added**: Export and import of saved speeds, skip words and settings, in the **Saved** tab.
+- **Fixed**: With YouTube Music open in several tabs, changing a setting only reached the active one.
 - **Changed**: Skip words match whole words only. Adding "live" used to skip "Alive" and "Oliver" too. If you relied on part of a word, add the full word instead.
 - **Added**: A **Keep original pitch** switch. It's on by default, which is how songs already played.
 - **Added**: Keyboard shortcuts for the speed: `Alt+↑`, `Alt+↓` and `Alt+0`.
@@ -189,7 +196,6 @@ They look for Chromium in the usual places. Set `CHROME_PATH` if yours is somewh
 |---------|-------------|
 | Edit Saved Speeds | Change a saved speed from the Saved tab without playing the song |
 | Speed Profiles | Named presets (e.g. "Podcasts = 1.75x") that can be applied to entire playlists or genres |
-| Export / Import Speeds | Backup and restore all saved song speeds as a JSON file |
 | Stats Dashboard | Total playback time saved by running tracks at higher speeds |
 
 ---

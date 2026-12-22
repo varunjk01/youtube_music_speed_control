@@ -36,6 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const savedEmpty = $('saved-empty');
   const savedClearBtn = $('saved-clear-btn');
 
+  // Backup
+  const backupStatus = $('backup-status');
+  const backupFile = $('backup-file');
+
   // History
   const recordHistoryCheckbox = $('record-history');
   const historyCount = $('history-count');
@@ -72,6 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSkipping();
   loadSettings();
   initSavedSpeeds();
+  initBackup();
   initHistory();
   connect();
 
@@ -80,14 +85,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // --------------------------------------------------------------------------
   function initTabs() {
     tabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        tabs.forEach(t => {
-          t.classList.toggle('active', t === tab);
-          t.setAttribute('aria-selected', String(t === tab));
-        });
-        panes.forEach(p => p.classList.toggle('active', p.id === tab.dataset.tab));
-      });
+      tab.addEventListener('click', () => selectTab(tab.dataset.tab));
     });
+  }
+
+  function selectTab(paneId) {
+    tabs.forEach(t => {
+      t.classList.toggle('active', t.dataset.tab === paneId);
+      t.setAttribute('aria-selected', String(t.dataset.tab === paneId));
+    });
+    panes.forEach(p => p.classList.toggle('active', p.id === paneId));
   }
 
   // --------------------------------------------------------------------------
@@ -99,6 +106,17 @@ document.addEventListener('DOMContentLoaded', () => {
       // Read lastError so a missing content script doesn't log an uncaught error
       const failed = Boolean(chrome.runtime.lastError) || !response;
       if (callback) callback(failed ? null : response);
+    });
+  }
+
+  // Tells every open YouTube Music tab to read its settings and the playing
+  // song's speed again. Call it once a change has been stored.
+  function reloadTabs() {
+    chrome.tabs.query({ url: '*://music.youtube.com/*' }, (result) => {
+      result.forEach(tab => {
+        // Read lastError so a missing content script doesn't log an uncaught error
+        chrome.tabs.sendMessage(tab.id, { action: 'RELOAD_SETTINGS' }, () => void chrome.runtime.lastError);
+      });
     });
   }
 
@@ -190,9 +208,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     memoryRadios.forEach(radio => radio.addEventListener('change', saveSettings));
 
-    // Open YouTube Music tabs pick this up from storage
     keepPitchCheckbox.addEventListener('change', () => {
-      if (hasStorage) chrome.storage.local.set({ keepPitch: keepPitchCheckbox.checked });
+      if (hasStorage) chrome.storage.local.set({ keepPitch: keepPitchCheckbox.checked }, reloadTabs);
     });
   }
 
@@ -291,14 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (mode === 'global') settings.preferredSpeed = currentSpeed;
 
     if (!hasStorage) return;
-    chrome.storage.local.set(settings, () => {
-      sendToTab({
-        action: 'SET_SETTINGS',
-        rememberSpeedPerSong: settings.rememberSpeedPerSong,
-        rememberSpeedGlobally: settings.rememberSpeed,
-        autoSkipAds: settings.autoSkipAds
-      });
-    });
+    chrome.storage.local.set(settings, reloadTabs);
   }
 
   // --------------------------------------------------------------------------
@@ -338,9 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function saveSkipList() {
     renderSkipList();
     if (!hasStorage) return;
-    chrome.storage.local.set({ skipList }, () => {
-      sendToTab({ action: 'SET_SKIP_LIST', skipList });
-    });
+    chrome.storage.local.set({ skipList }, reloadTabs);
   }
 
   function renderSkipList() {
@@ -370,7 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --------------------------------------------------------------------------
   function initSavedSpeeds() {
     confirmOnSecondClick(savedClearBtn, 'Click again to clear', () => {
-      chrome.storage.local.set({ songSpeeds: {} });
+      chrome.storage.local.set({ songSpeeds: {} }, reloadTabs);
     });
 
     if (!hasStorage) {
@@ -380,8 +388,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     chrome.storage.local.get(['songSpeeds'], (data) => renderSavedSpeeds(data.songSpeeds || {}));
 
-    // Covers removals made here as well as speeds saved while the popup is open.
-    // The content script listens for the same event to reset the playing song.
+    // Covers removals made here as well as speeds saved while the popup is open
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.songSpeeds) {
         renderSavedSpeeds(changes.songSpeeds.newValue || {});
@@ -448,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.storage.local.get(['songSpeeds'], (data) => {
       const songSpeeds = data.songSpeeds || {};
       delete songSpeeds[key];
-      chrome.storage.local.set({ songSpeeds });
+      chrome.storage.local.set({ songSpeeds }, reloadTabs);
     });
   }
 
@@ -470,6 +477,71 @@ document.addEventListener('DOMContentLoaded', () => {
       disarm();
       action();
     });
+  }
+
+  // --------------------------------------------------------------------------
+  // Backup (file format in backup.js)
+  // --------------------------------------------------------------------------
+  function initBackup() {
+    if (!hasStorage) return;
+
+    $('backup-export-btn').addEventListener('click', async () => {
+      const text = Backup.toText(await chrome.storage.local.get(Backup.KEYS));
+      download(text, `yt-music-speed-backup-${today()}.json`, 'application/json');
+    });
+
+    $('backup-import-btn').addEventListener('click', startImport);
+    backupFile.addEventListener('change', async () => {
+      const file = backupFile.files[0];
+      if (!file) return;
+      showBackupStatus('');
+      const text = await file.text();
+      backupFile.value = ''; // so that the same file can be chosen again
+      try {
+        showBackupStatus(await importBackup(text));
+      } catch (e) {
+        showBackupStatus(e.message);
+      }
+    });
+
+    if (location.hash === '#import') {
+      selectTab('tab-saved');
+      showBackupStatus('Press Import to choose your backup file.');
+      $('backup-import-btn').focus();
+    }
+  }
+
+  // The popup can close when a file dialog opens, and the file would be lost.
+  // So from the popup, this page is opened in a tab to import there.
+  function startImport() {
+    chrome.tabs.getCurrent((tab) => {
+      if (tab) {
+        backupFile.click();
+      } else {
+        chrome.tabs.create({ url: chrome.runtime.getURL('popup/popup.html#import') });
+      }
+    });
+  }
+
+  async function importBackup(text) {
+    const backup = Backup.parse(text);
+    const current = await chrome.storage.local.get(Backup.KEYS);
+    await chrome.storage.local.set(Backup.merge(current, backup));
+    loadSettings();
+    reloadTabs();
+
+    const speeds = Object.keys(backup.songSpeeds || {}).length;
+    const words = (backup.skipList || []).length;
+    return `Imported ${plural(speeds, 'speed')} and ${plural(words, 'skip word')}.`;
+  }
+
+  function showBackupStatus(text) {
+    backupStatus.textContent = text;
+    backupStatus.hidden = !text;
+  }
+
+  function plural(n, noun) {
+    return `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;
   }
 
   // --------------------------------------------------------------------------
@@ -496,10 +568,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     $('history-jsonl-btn').addEventListener('click', async () => {
-      download(toJsonLines(await readHistory()), 'jsonl', 'application/x-ndjson');
+      download(toJsonLines(await readHistory()), `listening-history-${today()}.jsonl`, 'application/x-ndjson');
     });
     $('history-csv-btn').addEventListener('click', async () => {
-      download(toCsv(await readHistory()), 'csv', 'text/csv');
+      download(toCsv(await readHistory()), `listening-history-${today()}.csv`, 'text/csv');
     });
     confirmOnSecondClick(historyDeleteBtn, 'Click again to delete', deleteHistory);
 
@@ -573,13 +645,17 @@ document.addEventListener('DOMContentLoaded', () => {
     return [HISTORY_FIELDS, ...rows].map(row => row.join(',') + '\r\n').join('');
   }
 
-  function download(text, extension, type) {
+  // Local date as 2026-12-31, for file names
+  function today() {
     const now = new Date();
-    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
       .map(n => String(n).padStart(2, '0')).join('-');
+  }
+
+  function download(text, fileName, type) {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([text], { type }));
-    link.download = `listening-history-${date}.${extension}`;
+    link.download = fileName;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   }

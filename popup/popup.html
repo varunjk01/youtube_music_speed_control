@@ -86,6 +86,17 @@
       </div>
       <ul class="saved-list" id="saved-list"></ul>
       <p class="empty" id="saved-empty">Nothing saved yet. With “Per song” on, any speed other than 1× you set while a song plays is saved here.</p>
+
+      <div class="backup">
+        <h2>Backup</h2>
+        <p class="hint">Saved speeds, skip words and settings in one file. Importing adds to what you have.</p>
+        <div class="btn-row">
+          <button class="btn" id="backup-export-btn">Export</button>
+          <button class="btn" id="backup-import-btn">Import</button>
+        </div>
+        <p class="hint" id="backup-status" role="status" hidden></p>
+        <input type="file" id="backup-file" accept=".json,application/json" hidden>
+      </div>
     </section>
 
     <!-- Skipping -->
@@ -128,7 +139,7 @@
         </div>
         <p class="hint" id="history-range"></p>
         <p class="hint" id="history-current" hidden></p>
-        <div class="history-downloads" id="history-downloads" hidden>
+        <div class="btn-row" id="history-downloads" hidden>
           <button class="btn" id="history-jsonl-btn">Download JSON Lines</button>
           <button class="btn" id="history-csv-btn">Download CSV</button>
         </div>
@@ -136,6 +147,7 @@
     </section>
   </main>
 
+  <script src="backup.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

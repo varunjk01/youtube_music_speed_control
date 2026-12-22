@@ -55,6 +55,14 @@ class Session {
     return popup;
   }
 
+  // The popup as it opens from the toolbar, for the active tab
+  async openToolbarPopup(anyPopup) {
+    const isNew = target => target.type() === 'page' && !known.has(target) && target.url().includes('popup.html');
+    const known = new Set(this.browser.targets());
+    await anyPopup.evaluate(() => chrome.action.openPopup());
+    return (await this.browser.waitForTarget(isNew)).asPage();
+  }
+
   async openMusic(url = MUSIC_URL) {
     const page = await this.browser.newPage();
     page.errors = [];

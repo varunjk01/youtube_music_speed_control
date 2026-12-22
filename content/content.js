@@ -28,8 +28,6 @@
 
   // Flag: true once loadTrackSpeed() has completed for the current track
   let speedReady = false;
-  // Saved speeds this script removed itself, see saveSpeed()
-  let ownRemovals = 0;
 
   // YouTube Music can update the title before the byline when a track changes,
   // so a key read at that instant mixes the new title with the old artist.
@@ -45,26 +43,46 @@
   // 1. Load preferences from local storage and start watching the page
   function loadSettingsAndSetup() {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get([
-        'preferredSpeed', 
-        'rememberSpeed', 
-        'rememberSpeedPerSong',
-        'keepPitch',
-        'autoSkipAds',
-        'skipList'
-      ], (data) => {
-        rememberSpeedPerSong = data.rememberSpeedPerSong !== false;
-        rememberSpeedGlobally = data.rememberSpeed === true;
-        keepPitch = data.keepPitch !== false;
-        autoSkipAds = data.autoSkipAds !== false;
-        skipList = data.skipList || [];
-
+      readSettings(() => {
         removeSavedDefaults();
         setupWatchers();
       });
     } else {
       setupWatchers();
     }
+  }
+
+  function readSettings(onDone) {
+    chrome.storage.local.get([
+      'rememberSpeed',
+      'rememberSpeedPerSong',
+      'keepPitch',
+      'autoSkipAds',
+      'skipList'
+    ], (data) => {
+      rememberSpeedPerSong = data.rememberSpeedPerSong !== false;
+      rememberSpeedGlobally = data.rememberSpeed === true;
+      keepPitch = data.keepPitch !== false;
+      autoSkipAds = data.autoSkipAds !== false;
+      skipList = data.skipList || [];
+      onDone();
+    });
+  }
+
+  // The popup changed something in storage
+  function reloadSettings(onDone) {
+    const oldSkipList = JSON.stringify(skipList);
+    readSettings(() => {
+      applyPitch();
+      // Auto-skip may have been switched on or off during an ad
+      handleAds();
+      // A word added for the song that's playing now should skip it too
+      if (JSON.stringify(skipList) !== oldSkipList && playingSongKey && !songChangePending && !isAdActive()) {
+        checkAutoSkipBlocklist(getTrackInfo());
+      }
+      if (playingSongKey) loadTrackSpeed(playingSongKey);
+      onDone();
+    });
   }
 
   function isDefaultSpeed(speed) {
@@ -637,7 +655,6 @@
           } else if (songSpeeds[playingSongKey] !== undefined) {
             // 1x is what a song without a saved speed plays at
             delete songSpeeds[playingSongKey];
-            ownRemovals++;
             chrome.storage.local.set({ songSpeeds });
           }
         }
@@ -757,61 +774,10 @@
         applySpeed();
         updateInjectedUI();
         saveSpeed(() => sendResponse({ success: true, speed: targetSpeed }));
-      } else if (message.action === 'SET_SETTINGS') {
-        if (message.rememberSpeedPerSong !== undefined) {
-          rememberSpeedPerSong = message.rememberSpeedPerSong;
-        }
-        if (message.rememberSpeedGlobally !== undefined) {
-          rememberSpeedGlobally = message.rememberSpeedGlobally;
-        }
-        if (message.autoSkipAds !== undefined) {
-          autoSkipAds = message.autoSkipAds;
-        }
-        // Auto-skip may have been switched on or off during an ad
-        handleAds();
-
-        // Reload track speed based on updated settings
-        if (playingSongKey) loadTrackSpeed(playingSongKey);
-
-        sendResponse({ success: true });
-      } else if (message.action === 'SET_SKIP_LIST') {
-        if (message.skipList !== undefined) {
-          skipList = message.skipList;
-        }
-        // A word added for the song that's playing now should skip it too
-        if (playingSongKey && !songChangePending && !isAdActive()) {
-          checkAutoSkipBlocklist(getTrackInfo());
-        }
-        sendResponse({ success: true });
+      } else if (message.action === 'RELOAD_SETTINGS') {
+        reloadSettings(() => sendResponse({ success: true }));
       }
       return true;
-    });
-  }
-
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' || !changes.keepPitch) return;
-      keepPitch = changes.keepPitch.newValue !== false;
-      applyPitch();
-    });
-  }
-
-  // When the playing song's saved speed is removed in the popup, go back to 1.00x
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' || !changes.songSpeeds || !rememberSpeedPerSong) return;
-
-      const before = changes.songSpeeds.oldValue || {};
-      const after = changes.songSpeeds.newValue || {};
-      if (before[playingSongKey] !== undefined && after[playingSongKey] === undefined) {
-        // Removed because it was set to 1x here. The speed is already right,
-        // and may have moved on if the slider is being dragged.
-        if (ownRemovals > 0) {
-          ownRemovals--;
-          return;
-        }
-        loadTrackSpeed(playingSongKey);
-      }
     });
   }
 
