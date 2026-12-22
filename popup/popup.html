@@ -2,179 +2,132 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>YT Music Speed Controller</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="app-container">
-    <!-- Header -->
-    <header class="app-header">
-      <div class="logo-area">
-        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="12" cy="12" r="10" fill="url(#grad)" />
-          <path d="M9.5 8.5L14.5 12L9.5 15.5V8.5Z" fill="white"/>
-          <path d="M14.5 8.5L19.5 12L14.5 15.5V8.5Z" fill="white"/>
-          <defs>
-            <linearGradient id="grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#FF0055" />
-              <stop offset="1" stop-color="#7A0029" />
-            </linearGradient>
-          </defs>
-        </svg>
-        <span class="logo-text">YT Music <span class="accent-text">Pro</span></span>
+  <header class="header">
+    <h1 class="app-name">YT Music Speed</h1>
+    <span class="version" id="version"></span>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" role="tab" aria-selected="true" data-tab="tab-speed">Speed</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="tab-saved">Saved</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="tab-skipping">Skipping</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="tab-history">History</button>
+  </nav>
+
+  <main>
+    <!-- Speed -->
+    <section id="tab-speed" class="pane active" role="tabpanel">
+      <div class="track">
+        <img class="track-art" id="album-art" alt="" hidden>
+        <div class="track-art track-art-empty" id="album-art-empty"></div>
+        <div class="track-text">
+          <div class="track-title" id="track-title">Looking for YouTube Music…</div>
+          <div class="track-artist" id="track-artist"></div>
+        </div>
+        <a class="open-link" id="open-link" href="https://music.youtube.com" target="_blank" hidden>Open</a>
       </div>
-      <div class="status-indicator idle" id="status-dot" title="Not connected to YT Music"></div>
-    </header>
 
-    <!-- Tab Navigation -->
-    <nav class="tab-navigation">
-      <button class="tab-btn active" data-tab="tab-speed">Speed</button>
-      <button class="tab-btn" data-tab="tab-enhancements">Enhancements</button>
-      <button class="tab-btn" data-tab="tab-saved">Saved</button>
-    </nav>
-
-    <!-- Content Area -->
-    <main class="tab-content">
-      
-      <!-- Speed Control Tab -->
-      <section id="tab-speed" class="tab-pane active">
-        <!-- Now Playing Card -->
-        <div class="now-playing-card" id="now-playing-card">
-          <div class="album-art-wrapper">
-            <img id="album-art" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><rect width='48' height='48' fill='%23282828'/><path d='M24 16v16M16 24h16' stroke='%23444' stroke-width='2'/></svg>" alt="Album Art">
-            <div class="playing-bars" id="playing-bars">
-              <div class="bar"></div>
-              <div class="bar"></div>
-              <div class="bar"></div>
-            </div>
-          </div>
-          <div class="track-info">
-            <div class="track-title-container">
-              <div class="track-title" id="track-title">No song playing</div>
-            </div>
-            <div class="track-artist" id="track-artist">Connect to a track to begin</div>
-          </div>
+      <div class="speed" id="speed-controls">
+        <div class="readout-row">
+          <output class="readout" id="speed-val" for="speed-slider"><span id="speed-num">1.00</span><span class="times">×</span></output>
+          <button class="text-btn" id="reset-btn" hidden>Reset to 1×</button>
         </div>
 
-        <!-- Speed Display -->
-        <div class="speed-display-section">
-          <div class="speed-value-container">
-            <span class="speed-value" id="speed-val">1.00</span>
-            <span class="speed-unit">x</span>
-          </div>
-          <div class="speed-label">Playback Speed</div>
+        <input type="range" id="speed-slider" min="0.25" max="4" step="0.05" value="1" aria-label="Playback speed">
+        <div class="scale" aria-hidden="true">
+          <span data-at="0.25">0.25</span>
+          <span data-at="1">1</span>
+          <span data-at="2">2</span>
+          <span data-at="3">3</span>
+          <span data-at="4">4</span>
         </div>
 
-        <!-- Slider -->
-        <div class="control-group slider-group">
-          <input type="range" id="speed-slider" min="0.25" max="4.00" step="0.05" value="1.00" class="speed-slider">
-          <div class="slider-labels">
-            <span>0.25x</span>
-            <span>1.0x</span>
-            <span>2.0x</span>
-            <span>3.0x</span>
-            <span>4.0x</span>
-          </div>
+        <div class="presets" role="group" aria-label="Preset speeds">
+          <button class="preset" data-speed="0.5">0.5</button>
+          <button class="preset" data-speed="0.75">0.75</button>
+          <button class="preset active" data-speed="1">1</button>
+          <button class="preset" data-speed="1.25">1.25</button>
+          <button class="preset" data-speed="1.5">1.5</button>
+          <button class="preset" data-speed="1.75">1.75</button>
+          <button class="preset" data-speed="2">2</button>
+          <button class="preset" data-speed="2.5">2.5</button>
+          <button class="preset" data-speed="3">3</button>
         </div>
+      </div>
 
-        <!-- Presets -->
-        <div class="control-group presets-group">
-          <div class="presets-grid">
-            <button class="preset-btn" data-speed="0.5">0.5x</button>
-            <button class="preset-btn" data-speed="0.75">0.75x</button>
-            <button class="preset-btn active" data-speed="1.0">Normal</button>
-            <button class="preset-btn" data-speed="1.25">1.25x</button>
-            <button class="preset-btn" data-speed="1.5">1.5x</button>
-            <button class="preset-btn" data-speed="1.75">1.75x</button>
-            <button class="preset-btn" data-speed="2.0">2.0x</button>
-            <button class="preset-btn" data-speed="2.5">2.5x</button>
-            <button class="preset-btn" data-speed="3.0">3.0x</button>
-          </div>
+      <fieldset class="memory">
+        <legend>Remember speed</legend>
+        <div class="segmented">
+          <label><input type="radio" name="memory" value="song" checked><span>Per song</span></label>
+          <label><input type="radio" name="memory" value="global"><span>All songs</span></label>
+          <label><input type="radio" name="memory" value="off"><span>Off</span></label>
         </div>
+        <p class="hint" id="memory-hint"></p>
+      </fieldset>
+    </section>
 
-        <!-- Toggle options -->
-        <div class="options-container">
-          <div class="settings-title">Preferences</div>
-          <label class="switch-control">
-            <span class="switch-label">Remember speed per song</span>
-            <span class="switch-wrapper">
-              <input type="checkbox" id="remember-speed-per-song" checked>
-              <span class="switch-slider"></span>
-            </span>
-          </label>
-          <label class="switch-control" style="margin-top: 8px;">
-            <span class="switch-label">Lock speed globally for all songs</span>
-            <span class="switch-wrapper">
-              <input type="checkbox" id="remember-speed-globally">
-              <span class="switch-slider"></span>
-            </span>
-          </label>
+    <!-- Saved -->
+    <section id="tab-saved" class="pane" role="tabpanel">
+      <div class="section-head">
+        <h2 id="saved-title">Saved speeds</h2>
+        <button class="text-btn" id="saved-clear-btn" hidden>Clear all</button>
+      </div>
+      <ul class="saved-list" id="saved-list"></ul>
+      <p class="empty" id="saved-empty">Nothing saved yet. With “Per song” on, any speed other than 1× you set while a song plays is saved here.</p>
+    </section>
+
+    <!-- Skipping -->
+    <section id="tab-skipping" class="pane" role="tabpanel">
+      <label class="toggle-row">
+        <span>
+          <span class="toggle-title">Skip ads</span>
+          <span class="hint">Mutes ads, fast-forwards them and presses Skip when it appears.</span>
+        </span>
+        <input type="checkbox" class="switch" id="auto-skip-ads" checked>
+      </label>
+
+      <div class="blocklist">
+        <h2>Skip songs and artists</h2>
+        <p class="hint">A song is skipped when its title or artist contains any of these words.</p>
+        <form class="add-row" id="skip-form">
+          <input type="text" id="skip-input" placeholder="Artist or song name" aria-label="Artist or song name" autocomplete="off">
+          <button type="submit" class="btn">Add</button>
+        </form>
+        <p class="field-error" id="skip-error" hidden></p>
+        <ul class="chips" id="skip-tags-container"></ul>
+        <p class="empty" id="skip-empty">No songs or artists added.</p>
+      </div>
+    </section>
+
+    <!-- History -->
+    <section id="tab-history" class="pane" role="tabpanel">
+      <label class="toggle-row">
+        <span>
+          <span class="toggle-title">Record listening</span>
+          <span class="hint">Notes each song you play and how much of it you heard. It stays in this browser.</span>
+        </span>
+        <input type="checkbox" class="switch" id="record-history" checked>
+      </label>
+
+      <div class="history">
+        <div class="section-head">
+          <h2 id="history-count">Listening history</h2>
+          <button class="text-btn" id="history-delete-btn" hidden>Delete history</button>
         </div>
-      </section>
-
-      <!-- Enhancements Tab -->
-      <section id="tab-enhancements" class="tab-pane">
-        <div class="enhancements-container">
-          
-          <!-- Section 1: Audio Controls -->
-          <div class="enhancement-group">
-            <div class="settings-title">Smart Audio controls</div>
-            
-            <label class="switch-control">
-              <span class="switch-label-large">
-                <strong>Auto-Skip Ads</strong>
-                <span class="switch-desc">Fast-forward & mute YouTube Music ads</span>
-              </span>
-              <span class="switch-wrapper">
-                <input type="checkbox" id="auto-skip-ads" checked>
-                <span class="switch-slider"></span>
-              </span>
-            </label>
-
-
-          </div>
-
-          <!-- Section 2: Auto-Skip filters -->
-          <div class="enhancement-group" style="margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px;">
-            <div class="settings-title">Auto-Skip Filters (Blocklist)</div>
-            <p class="section-desc">Songs or artists matching these keywords will be skipped automatically.</p>
-            
-            <div class="filter-input-row">
-              <input type="text" id="skip-input" placeholder="Artist or song name..." class="skip-input">
-              <button class="skip-add-btn" id="skip-add-btn">Add</button>
-            </div>
-
-            <div class="skip-tags-wrapper" id="skip-tags-container">
-              <!-- Dynamically populated tags will go here -->
-              <span class="no-skips-msg">No skip filters active. Add filters above.</span>
-            </div>
-          </div>
-
+        <p class="hint" id="history-range"></p>
+        <p class="hint" id="history-current" hidden></p>
+        <div class="history-downloads" id="history-downloads" hidden>
+          <button class="btn" id="history-jsonl-btn">Download JSON Lines</button>
+          <button class="btn" id="history-csv-btn">Download CSV</button>
         </div>
-      </section>
+      </div>
+    </section>
+  </main>
 
-      <!-- Saved Speeds Tab -->
-      <section id="tab-saved" class="tab-pane">
-        <div class="saved-header">
-          <div class="settings-title" id="saved-title">Saved song speeds</div>
-          <button class="saved-clear-btn" id="saved-clear-btn" hidden>Clear all</button>
-        </div>
-        <ul class="saved-list" id="saved-list"></ul>
-        <p class="saved-empty" id="saved-empty">No saved speeds yet. Change the speed while a song plays and it will show up here.</p>
-      </section>
-
-    </main>
-
-    <!-- Toast message overlay -->
-    <div class="toast-overlay hidden" id="toast-message">Success!</div>
-
-    <!-- Footer -->
-    <footer class="app-footer">
-      <a href="https://music.youtube.com" target="_blank" class="yt-link">Open YouTube Music</a>
-      <span class="version-text">v1.3.0</span>
-    </footer>
-  </div>
   <script src="popup.js"></script>
 </body>
 </html>

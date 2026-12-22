@@ -23,6 +23,8 @@
 
   // Flag: true once loadTrackSpeed() has completed for the current track
   let speedReady = false;
+  // Saved speeds this script removed itself, see saveSpeed()
+  let ownRemovals = 0;
 
   // YouTube Music can update the title before the byline when a track changes,
   // so a key read at that instant mixes the new title with the old artist.
@@ -50,11 +52,27 @@
         autoSkipAds = data.autoSkipAds !== false;
         skipList = data.skipList || [];
 
+        removeSavedDefaults();
         setupWatchers();
       });
     } else {
       setupWatchers();
     }
+  }
+
+  function isDefaultSpeed(speed) {
+    return Math.abs(parseFloat(speed) - 1) < 0.001;
+  }
+
+  // Songs play at 1x anyway, but older versions saved that too
+  function removeSavedDefaults() {
+    chrome.storage.local.get(['songSpeeds'], (data) => {
+      const songSpeeds = data.songSpeeds || {};
+      const defaults = Object.keys(songSpeeds).filter(key => isDefaultSpeed(songSpeeds[key]));
+      if (defaults.length === 0) return;
+      defaults.forEach(key => delete songSpeeds[key]);
+      chrome.storage.local.set({ songSpeeds });
+    });
   }
 
   // 2. Watch only the parts of the page we react to. Observing the whole body
@@ -97,8 +115,16 @@
   function checkPage() {
     const video = document.querySelector('video');
     if (video !== currentVideoElement) {
-      if (currentVideoElement) currentVideoElement.removeEventListener('ratechange', onRateChange);
-      if (video) video.addEventListener('ratechange', onRateChange);
+      if (currentVideoElement) {
+        currentVideoElement.removeEventListener('ratechange', onRateChange);
+        currentVideoElement.removeEventListener('timeupdate', onTimeUpdate);
+        currentVideoElement.removeEventListener('pause', onPause);
+      }
+      if (video) {
+        video.addEventListener('ratechange', onRateChange);
+        video.addEventListener('timeupdate', onTimeUpdate);
+        video.addEventListener('pause', onPause);
+      }
       // NOTE: Do NOT call applySpeed() here directly — loadTrackSpeed (async)
       // will apply the correct speed once storage is read. Calling it here
       // would briefly force 1.00x before the stored speed is retrieved.
@@ -151,6 +177,7 @@
     }
 
     playingSongKey = songKey;
+    ListeningHistory.songStarted(track, primaryArtist(track));
 
     // Trigger Auto-Skip blocklist check
     checkAutoSkipBlocklist(track);
@@ -159,6 +186,19 @@
     // (e.g. last track in the queue) this track still needs its speed, and
     // if it succeeded the next track's load simply replaces it.
     loadTrackSpeed(songKey);
+  }
+
+  // Listening history, see history.js
+  function onTimeUpdate(e) {
+    if (isAdActive()) {
+      ListeningHistory.adTick();
+    } else {
+      ListeningHistory.tick(e.target, targetSpeed, songChangePending);
+    }
+  }
+
+  function onPause() {
+    if (!isAdActive()) ListeningHistory.paused();
   }
 
   // Native playback rate change interceptor
@@ -264,6 +304,7 @@
     });
 
     if (shouldSkip) {
+      ListeningHistory.blocked();
       skipTrack();
       return true;
     }
@@ -308,13 +349,26 @@
     const shelf = document.querySelector('ytmusic-playlist-shelf-renderer');
     if (!shelf) return;
 
-    // Skip if search bar already exists
-    if (document.getElementById('yt-playlist-search-container')) return;
+    const existing = document.getElementById('yt-playlist-search-container');
+    if (existing) {
+      // YouTube Music can reuse the same shelf when you open another playlist,
+      // which would otherwise carry the old search over to it
+      if (existing.dataset.page !== location.href) {
+        existing.dataset.page = location.href;
+        const input = existing.querySelector('input');
+        if (input && input.value) {
+          input.value = '';
+          keepPlaylistFiltered();
+        }
+      }
+      return;
+    }
 
     // Create Search Bar Elements
     const searchContainer = document.createElement('div');
     searchContainer.id = 'yt-playlist-search-container';
     searchContainer.className = 'yt-playlist-search-container';
+    searchContainer.dataset.page = location.href;
 
     // SVG Search Icon
     searchContainer.innerHTML = `
@@ -327,14 +381,14 @@
     input.type = 'text';
     input.id = 'yt-playlist-search-input';
     input.className = 'yt-playlist-search-input';
-    input.placeholder = 'Search song or artist in playlist...';
+    input.placeholder = 'Search this playlist';
 
     const countSpan = document.createElement('span');
     countSpan.className = 'yt-playlist-search-count';
     
     // Calculate initial count
     const rows = shelf.querySelectorAll('ytmusic-responsive-list-item-renderer');
-    countSpan.textContent = `${rows.length} tracks`;
+    countSpan.textContent = trackCount(rows.length);
 
     searchContainer.appendChild(input);
     searchContainer.appendChild(countSpan);
@@ -346,6 +400,10 @@
     input.addEventListener('input', () => {
       keepPlaylistFiltered();
     });
+  }
+
+  function trackCount(n) {
+    return n === 1 ? '1 song' : `${n} songs`;
   }
 
   // Rows load in bursts while scrolling, so filter at most every 100ms. A pending
@@ -382,14 +440,12 @@
     const counter = shelf.querySelector('.yt-playlist-search-count');
     if (counter) {
       if (query === '') {
-        counter.textContent = `${rows.length} tracks`;
+        counter.textContent = trackCount(rows.length);
       } else {
-        counter.textContent = `Found ${visibleCount} of ${rows.length}`;
+        counter.textContent = `${visibleCount} of ${rows.length}`;
       }
     }
   }
-
-  // 6. Web Audio API removed
 
   // ==========================================================================
   // 7. Injected Buttons Setup (Player controls bar)
@@ -407,12 +463,12 @@
     const speedBtn = document.createElement('button');
     speedBtn.id = 'yt-speed-control-btn';
     speedBtn.className = 'yt-speed-control-btn';
-    speedBtn.title = 'Adjust playback speed';
+    speedBtn.title = 'Playback speed';
     
     const label = document.createElement('span');
     label.className = 'yt-speed-btn-label';
     label.id = 'yt-speed-btn-label';
-    label.textContent = `${targetSpeed.toFixed(2)}x`;
+    label.textContent = `${targetSpeed.toFixed(2)}×`;
     speedBtn.appendChild(label);
 
     const dropdown = document.createElement('div');
@@ -421,7 +477,7 @@
 
     const header = document.createElement('div');
     header.className = 'yt-speed-dropdown-header';
-    header.textContent = 'Playback Speed';
+    header.textContent = 'Playback speed';
     dropdown.appendChild(header);
 
     const presetsGrid = document.createElement('div');
@@ -431,7 +487,7 @@
     speeds.forEach(speed => {
       const opt = document.createElement('button');
       opt.className = 'yt-speed-preset-opt';
-      opt.textContent = speed === 1.0 ? 'Normal' : `${speed}x`;
+      opt.textContent = `${speed}×`;
       opt.dataset.speed = speed;
       
       if (Math.abs(speed - targetSpeed) < 0.01) {
@@ -466,7 +522,7 @@
     const sliderValue = document.createElement('div');
     sliderValue.className = 'yt-speed-slider-value';
     sliderValue.id = 'yt-speed-slider-value';
-    sliderValue.textContent = `${targetSpeed.toFixed(2)}x`;
+    sliderValue.textContent = `${targetSpeed.toFixed(2)}×`;
 
     sliderContainer.appendChild(slider);
     sliderContainer.appendChild(sliderValue);
@@ -520,13 +576,20 @@
 
     chrome.storage.local.get(['rememberSpeedPerSong', 'songSpeeds', 'rememberSpeed'], (data) => {
       if (data.rememberSpeedPerSong !== false) {
-        const track = getTrackInfo();
-        // During an ad the player bar shows the ad's title, so there is no
-        // song to save this under
-        if (track.title !== 'No song playing' && !isAdActive()) {
+        // Save under the song whose speed is loaded. The player bar can't be
+        // trusted here: during an ad it shows the ad's title, and while a song
+        // change is settling it can mix the new title with the old artist.
+        if (playingSongKey && !songChangePending && !isAdActive()) {
           const songSpeeds = data.songSpeeds || {};
-          songSpeeds[getSongKey(track)] = targetSpeed;
-          chrome.storage.local.set({ songSpeeds: songSpeeds });
+          if (!isDefaultSpeed(targetSpeed)) {
+            songSpeeds[playingSongKey] = targetSpeed;
+            chrome.storage.local.set({ songSpeeds });
+          } else if (songSpeeds[playingSongKey] !== undefined) {
+            // 1x is what a song without a saved speed plays at
+            delete songSpeeds[playingSongKey];
+            ownRemovals++;
+            chrome.storage.local.set({ songSpeeds });
+          }
         }
       } else if (data.rememberSpeed === true) {
         chrome.storage.local.set({ preferredSpeed: targetSpeed });
@@ -542,7 +605,7 @@
     const sliderValue = document.getElementById('yt-speed-slider-value');
 
     if (label) {
-      label.textContent = `${targetSpeed.toFixed(2)}x`;
+      label.textContent = `${targetSpeed.toFixed(2)}×`;
     }
 
     if (speedBtn) {
@@ -558,7 +621,7 @@
     }
 
     if (sliderValue) {
-      sliderValue.textContent = `${targetSpeed.toFixed(2)}x`;
+      sliderValue.textContent = `${targetSpeed.toFixed(2)}×`;
     }
 
     const presetButtons = document.querySelectorAll('.yt-speed-preset-opt');
@@ -620,11 +683,12 @@
    */
   function getSongKey(track) {
     const title = track.title || 'Unknown';
-    // Take only the primary artist (part before the first bullet separator)
-    const primaryArtist = (track.artist || 'Unknown Artist')
-      .split(/\s*[•·]\s*/)[0]
-      .trim();
-    return `${title} - ${primaryArtist}`;
+    return `${title} - ${primaryArtist(track)}`;
+  }
+
+  // The part of the byline before the first bullet separator
+  function primaryArtist(track) {
+    return (track.artist || 'Unknown Artist').split(/\s*[•·]\s*/)[0].trim();
   }
 
   // ==========================================================================
@@ -653,8 +717,6 @@
         if (message.autoSkipAds !== undefined) {
           autoSkipAds = message.autoSkipAds;
         }
-        // Normalizer and Crossfade properties ignored in clean version
-        
         // Auto-skip may have been switched on or off during an ad
         handleAds();
 
@@ -665,6 +727,10 @@
       } else if (message.action === 'SET_SKIP_LIST') {
         if (message.skipList !== undefined) {
           skipList = message.skipList;
+        }
+        // A word added for the song that's playing now should skip it too
+        if (playingSongKey && !songChangePending && !isAdActive()) {
+          checkAutoSkipBlocklist(getTrackInfo());
         }
         sendResponse({ success: true });
       }
@@ -680,6 +746,12 @@
       const before = changes.songSpeeds.oldValue || {};
       const after = changes.songSpeeds.newValue || {};
       if (before[playingSongKey] !== undefined && after[playingSongKey] === undefined) {
+        // Removed because it was set to 1x here. The speed is already right,
+        // and may have moved on if the slider is being dragged.
+        if (ownRemovals > 0) {
+          ownRemovals--;
+          return;
+        }
         loadTrackSpeed(playingSongKey);
       }
     });

@@ -1,43 +1,44 @@
 # YT Music Speed Controller & Smart Controls
 
-> A premium Chrome extension for [YouTube Music](https://music.youtube.com) — granular playback speed control with per-song memory, automatic ad-skipping, playlist search, and a song blocklist. Built with Manifest V3.
+A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips ads, skips songs you don't want to hear, adds a search bar to playlists, and keeps a listening history you can export. Built with Manifest V3.
 
 ---
 
 ## Features
 
-### 🎚️ Granular Playback Speed Control
-- **Inline Speed Button** — injects a `1.00x` button next to the volume slider in the player bar. Click to open a speed dropdown without ever leaving the page.
-- **Slider + Presets** — adjust speed from `0.25x` to `4.00x` in `0.05x` increments via the slider, or tap quick preset buttons (`0.5x`, `0.75x`, `Normal`, `1.25x`, `1.5x`, `1.75x`, `2.0x`, `2.5x`, `3.0x`).
-- **Popup Dashboard** — a polished extension popup with the same controls, a live "Now Playing" card with album art, animated bars, and a full settings panel.
+### Playback speed
+- **Player bar button**: a `1.00×` button next to the volume slider opens a speed menu without leaving the page.
+- **Slider and presets**: set any speed from `0.25×` to `4.00×` in steps of `0.05×`, or pick a preset (`0.5×` to `3×`).
+- **Popup**: the same controls, plus the song that's playing and a one-click reset to `1×`.
 
-### 🧠 Smart Speed Memory
-- **Per-Song Mode** *(default)* — remembers a custom playback speed for each individual track. The next time you play that song, it automatically restores your preferred speed.
-- **Global Lock Mode** — locks one speed across all songs. Useful for podcasts or audiobooks where you always want `1.5x` regardless of track.
-- **Saved Speeds Tab** — see every song with a saved speed in the popup, remove one, or clear them all.
-- **Stable Key Matching** — song identity is derived from a normalized key (`Title - Primary Artist`) that strips extra YouTube Music byline metadata (e.g. `• Album`, `• Year`) to ensure saved speeds are reliably matched on every visit.
+### Remembering speed
+Choose one of three modes under **Remember speed** in the popup:
+- **Per song** *(default)*: each song plays at the speed you last set for it. Songs without a saved speed play at `1×`.
+- **All songs**: every song plays at the same speed. Switching to this mode keeps the speed that's playing.
+- **Off**: the speed carries over from song to song but isn't saved.
 
-### ⚡ Auto-Skip Ads
-- Instantly detects YouTube Music ads, **mutes audio** and **ramps playback to 16x** to blast through them in milliseconds.
-- Automatically clicks native **Skip Ad** buttons as soon as they appear.
-- Fully restores your track's speed and volume the moment the ad ends.
+The **Saved** tab lists every song with a saved speed. You can remove one or clear them all. Setting a song back to `1×` removes it from the list.
 
-### 🚫 Auto-Skip Filters (Blocklist)
-- Add keyword filters (artist or song name) in the **Enhancements** tab of the popup.
-- Any song matching a keyword is **automatically skipped** to the next track the moment it starts playing.
-- Manage tags visually — add with Enter or the Add button, remove with a single click.
+Songs are matched by title and main artist (`Title - Artist`). Extra byline text such as `• Album • Year` is ignored, so a saved speed is found again on every visit.
 
-### 🔍 Playlist Search Bar
-- Injects a live **search bar** at the top of any playlist or album page.
-- Type to instantly filter tracks by title or artist — non-matching rows are hidden and the track count updates in real-time.
+### Skipping ads
+- Mutes ads and plays them at `16×`.
+- Presses YouTube Music's **Skip** button as soon as it appears.
+- Restores the song's speed and your mute setting when the ad ends.
 
----
+### Skipping songs and artists
+- Add words in the **Skipping** tab of the popup, such as an artist's name or "live".
+- A song whose title or artist contains one of them is skipped when it starts, including the song that's playing when you add the word.
 
-## Design
+### Listening history
+- Records each song you play: how much of it you heard, how it ended, pauses, seeks, speed and whether you liked it. Ads aren't recorded.
+- The **History** tab of the popup downloads it all as JSON Lines or CSV, turns recording off, or deletes it.
+- The song that's playing is shown as in progress. It's added, and included in downloads, when the next one starts. If you close the tab partway through a song, it's added the next time you open YouTube Music.
+- What each field means is described in the [docs/listening-history.md](docs/listening-history.md#the-record).
 
-- **Dark Premium Theme** — HSL-tuned color palette with glassmorphic dropdowns that blend seamlessly into the native YouTube Music UI.
-- **Micro-animations** — smooth transitions on tabs, preset buttons, sliders, and animated audio-bouncing bars on the Now Playing card.
-- **Non-intrusive** — all injected UI elements match YTM's design language and are cleaned up if the player reloads.
+### Playlist search
+- Adds a search bar to the top of playlist and album pages.
+- Typing hides the songs that don't match and shows how many do.
 
 ---
 
@@ -52,13 +53,15 @@ youtube_music_speed_control/
 │   ├── icon48.png
 │   └── icon128.png
 ├── content/
+│   ├── history.js              # Listening history recorder
+│   ├── page.js                 # Reads the video ID from YouTube Music's player
 │   ├── content.js              # Core logic: speed control, ad-skip, playlist search
 │   └── content.css             # Injected styles for inline UI elements
+├── docs/                       # How the listening history works
 └── popup/
     ├── popup.html              # Extension popup markup
-    ├── popup.js                # Popup logic: settings, polling, speed dispatch
-    ├── popup.css               # Popup styles
-    └── fonts/                  # Bundled Outfit font (SIL OFL 1.1)
+    ├── popup.js                # Popup logic: settings, polling, speed dispatch, history export
+    └── popup.css               # Popup styles
 ```
 
 ---
@@ -88,22 +91,43 @@ youtube_music_speed_control/
 
 ## How It Works
 
-The extension runs two layers:
+The extension has these parts:
 
 | Layer | File | Responsibility |
 |-------|------|----------------|
 | **Content Script** | `content/content.js` | Watches the player bar, player state and playlist rows for changes (plus a light check every 2s in case YouTube Music replaces them), injects UI into the player bar, applies `video.playbackRate`, reads/writes `chrome.storage.local` |
-| **Popup** | `popup/popup.js` | Sends `chrome.tabs.sendMessage` to the content script to get status and dispatch speed changes; manages settings UI |
+| **History recorder** | `content/history.js` | Told by `content.js` about song changes and playback; works out each play and stores it in `chrome.storage.local`, one key per month |
+| **Page script** | `content/page.js` | Runs in YouTube Music's own page to read the video ID from its player, which a content script can't reach |
+| **Popup** | `popup/popup.js` | Sends `chrome.tabs.sendMessage` to the content script to get status and dispatch speed changes; manages settings UI; builds the history downloads |
 
 **Per-song memory flow:**
 1. Song changes → content script builds a normalized `songKey` (`Title - Artist`)
 2. Reads `chrome.storage.local` for a saved speed under that key
 3. Applies the saved speed (or `1.00x` if none saved)
-4. When you change speed → saved immediately back to storage under the same key
+4. When you change speed → saved immediately back to storage under the same key (or removed, if it's `1.00x`)
 
 ---
 
 ## Changelog
+
+### Unreleased
+- **Added**: Listening history, with a **History** tab to download it as JSON Lines or CSV.
+- **Changed**: Songs set to `1×` are no longer saved, since that's the speed they play at anyway. Ones saved earlier are removed.
+
+### v1.3.1 — Cleaner interface
+- **Changed**: Redesigned the popup. It uses the system font, so no font is bundled any more.
+- **Changed**: The two "remember speed" switches are now one choice of **Per song**, **All songs** or **Off**. They could never both be on anyway.
+- **Changed**: The speed button, speed menu and playlist search on YouTube Music now use YouTube Music's own colors instead of pink highlights.
+- **Changed**: The Enhancements tab is now called Skipping.
+- **Added**: A **Reset to 1×** button in the popup.
+- **Fixed**: The numbers under the popup's slider didn't line up with the speeds they marked.
+- **Fixed**: With **All songs** on, the popup didn't update when the speed was changed from the player bar.
+- **Fixed**: Switching to **All songs** brought back whatever speed was stored the last time it was on, or `1×` if it had never been used, instead of keeping the current speed.
+- **Fixed**: Changing the speed just as a song changed could save it under a mix of the new title and the old artist.
+- **Fixed**: Adding a skip word for the song that was playing didn't skip it.
+- **Fixed**: Opening another playlist kept the previous playlist's search.
+- **Fixed**: Opening the popup on a YouTube Music tab that was open before the extension was installed or updated showed nothing useful. It now asks you to reload the tab, and the speed controls are disabled when there's no tab to control.
+- **Fixed**: The popup's version number was typed in by hand. It's now read from the manifest.
 
 ### v1.3.0 — Saved Speeds Tab
 - **Added**: A **Saved** tab in the popup that lists every saved song speed. Remove one song or clear them all.
@@ -146,7 +170,7 @@ The extension runs two layers:
 | Speed Profiles | Named presets (e.g. "Podcasts = 1.75x") that can be applied to entire playlists or genres |
 | Pitch Correction | Maintain original pitch when speed changes using Web Audio API |
 | Keyboard Shortcuts | Global hotkeys (`Alt+↑/↓`) to adjust speed without opening the popup |
-| Export / Import | Backup and restore all saved song speeds as a JSON file |
+| Export / Import Speeds | Backup and restore all saved song speeds as a JSON file |
 | Stats Dashboard | Total playback time saved by running tracks at higher speeds |
 
 ---
@@ -155,7 +179,8 @@ The extension runs two layers:
 
 | Permission | Reason |
 |------------|--------|
-| `storage` | Persist playback speed preferences and blocklist |
+| `storage` | Persist playback speed preferences, blocklist and listening history |
+| `unlimitedStorage` | Let the listening history grow past the 10 MB limit |
 | `host_permissions: music.youtube.com` | Inject content script into YouTube Music pages only |
 
 No background service worker. No external network requests. All data stays local.
@@ -164,4 +189,4 @@ No background service worker. No external network requests. All data stays local
 
 ## License
 
-[MIT](LICENSE). The bundled Outfit font is under the [SIL Open Font License 1.1](popup/fonts/OFL.txt).
+[MIT](LICENSE).

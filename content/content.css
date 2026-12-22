@@ -1,210 +1,170 @@
-/* YT Music Speed Control - Injected UI Styles */
+/* Styles for the controls this extension adds to YouTube Music.
+   They follow YouTube Music's own look so they don't stand out. */
+
+/* Speed button in the player bar */
 
 .yt-speed-control-container {
   position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   margin: 0 4px;
 }
 
 .yt-speed-control-btn {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 16px;
-  color: #aaa;
+  background: none;
+  border: 0;
+  border-radius: 14px;
+  color: rgba(255, 255, 255, 0.7);
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font-family: Roboto, "Noto Sans", Arial, sans-serif;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   height: 28px;
-  min-width: 54px;
-  padding: 0 10px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  min-width: 52px;
+  padding: 0 8px;
   user-select: none;
 }
 
 .yt-speed-control-btn:hover {
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.4);
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: rgba(255, 255, 255, 0.1);
 }
 
+.yt-speed-control-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* Any speed other than 1× stays visible at a glance */
 .yt-speed-control-btn.active-speed {
-  color: #ff0055;
-  border-color: #ff0055;
-  background-color: rgba(255, 0, 85, 0.05);
-  box-shadow: 0 0 8px rgba(255, 0, 85, 0.2);
-  text-shadow: 0 0 4px rgba(255, 0, 85, 0.3);
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.14);
 }
 
-/* Dropdown Menu */
+/* Dropdown */
+
 .yt-speed-dropdown {
   position: absolute;
-  bottom: 42px;
+  bottom: 40px;
   right: 0;
-  background-color: #1f1f1f;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6), 0 0 1px rgba(255, 255, 255, 0.1);
-  color: #fff;
+  z-index: 10000;
   display: flex;
   flex-direction: column;
-  padding: 10px;
-  width: 170px;
-  z-index: 10000;
-  transition: opacity 0.2s, transform 0.2s;
-  transform-origin: bottom right;
+  gap: 10px;
+  width: 196px;
+  padding: 12px;
+  background-color: #212121;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-family: Roboto, "Noto Sans", Arial, sans-serif;
 }
 
 .yt-speed-dropdown.hidden {
-  display: none !important;
-  opacity: 0;
-  transform: scale(0.95);
-  pointer-events: none;
+  display: none;
 }
 
 .yt-speed-dropdown-header {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: #888;
-  margin-bottom: 6px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .yt-speed-presets {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
-  margin-bottom: 8px;
 }
 
 .yt-speed-preset-opt {
-  background-color: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.03);
-  border-radius: 4px;
-  color: #eee;
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
   cursor: pointer;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 5px 0;
-  text-align: center;
-  transition: all 0.15s ease;
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 0;
 }
 
 .yt-speed-preset-opt:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background-color: rgba(255, 255, 255, 0.2);
 }
 
 .yt-speed-preset-opt.active {
-  background-color: #ff0055;
-  border-color: #ff0055;
-  color: #fff;
+  background-color: #fff;
+  color: #030303;
+  font-weight: 500;
 }
 
-/* Slider inside Dropdown */
 .yt-speed-slider-container {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 2px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  align-items: center;
+  gap: 10px;
 }
 
 .yt-speed-slider-container input[type="range"] {
-  -webkit-appearance: none;
-  background-color: rgba(255, 255, 255, 0.1);
-  border-radius: 2px;
-  height: 4px;
-  outline: none;
-  width: 100%;
-}
-
-.yt-speed-slider-container input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  background-color: #fff;
-  border: 1.5px solid #ff0055;
-  border-radius: 50%;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  accent-color: #fff;
   cursor: pointer;
-  height: 12px;
-  width: 12px;
 }
 
 .yt-speed-slider-value {
-  color: #ff0055;
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
+  min-width: 40px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
-/* ==========================================================================
-   Injected Playlist Search Bar Styles
-   ========================================================================== */
+/* Playlist search bar */
 
 .yt-playlist-search-container {
   display: flex;
   align-items: center;
   gap: 12px;
-  background-color: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  margin: 12px 24px 20px 24px;
-  padding: 8px 16px;
-  transition: all 0.25s ease;
-  z-index: 50;
+  margin: 12px 24px 16px;
+  padding: 8px 14px;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid transparent;
+  border-radius: 8px;
 }
 
 .yt-playlist-search-container:focus-within {
-  background-color: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 0, 85, 0.4);
-  box-shadow: 0 0 10px rgba(255, 0, 85, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .yt-playlist-search-icon {
-  fill: #aaa;
+  fill: rgba(255, 255, 255, 0.7);
   flex-shrink: 0;
-  height: 18px;
-  width: 18px;
-  transition: fill 0.2s;
-}
-
-.yt-playlist-search-container:focus-within .yt-playlist-search-icon {
-  fill: #ff0055;
+  height: 20px;
+  width: 20px;
 }
 
 .yt-playlist-search-input {
+  flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
+  outline: none;
   color: #fff;
-  flex-grow: 1;
   font-family: Roboto, "Noto Sans", Arial, sans-serif;
   font-size: 14px;
-  font-weight: 400;
-  outline: none;
   padding: 2px 0;
-  width: 100%;
 }
 
 .yt-playlist-search-input::placeholder {
-  color: #666;
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .yt-playlist-search-count {
-  color: #aaa;
-  font-family: Roboto, "Noto Sans", Arial, sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.2px;
-  margin-left: auto;
   flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: Roboto, "Noto Sans", Arial, sans-serif;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   user-select: none;
 }

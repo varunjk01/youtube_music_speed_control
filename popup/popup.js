@@ -1,347 +1,374 @@
 document.addEventListener('DOMContentLoaded', () => {
-  // Tab Navigation Elements
-  const tabButtons = document.querySelectorAll('.tab-btn');
-  const tabPanes = document.querySelectorAll('.tab-pane');
-  const statusDot = document.getElementById('status-dot');
-  
-  // Speed Card Elements
-  const trackTitle = document.getElementById('track-title');
-  const trackArtist = document.getElementById('track-artist');
-  const albumArt = document.getElementById('album-art');
-  const playingBars = document.getElementById('playing-bars');
-  
-  const speedSlider = document.getElementById('speed-slider');
-  const speedVal = document.getElementById('speed-val');
-  const presetBtns = document.querySelectorAll('.preset-btn');
-  
-  // Preferences Checkboxes
-  const rememberPerSongCheckbox = document.getElementById('remember-speed-per-song');
-  const rememberGloballyCheckbox = document.getElementById('remember-speed-globally');
-  
-  // Audio Enhancement Checkboxes
-  const autoSkipAdsCheckbox = document.getElementById('auto-skip-ads');
-  
-  // Auto-Skip Filters Elements
-  const skipInput = document.getElementById('skip-input');
-  const skipAddBtn = document.getElementById('skip-add-btn');
-  const skipTagsContainer = document.getElementById('skip-tags-container');
-  const toastMessage = document.getElementById('toast-message');
+  const $ = (id) => document.getElementById(id);
 
-  // Saved Speeds Elements
-  const savedTitle = document.getElementById('saved-title');
-  const savedList = document.getElementById('saved-list');
-  const savedEmpty = document.getElementById('saved-empty');
-  const savedClearBtn = document.getElementById('saved-clear-btn');
+  const tabs = document.querySelectorAll('.tab');
+  const panes = document.querySelectorAll('.pane');
+
+  // Now playing
+  const trackTitle = $('track-title');
+  const trackArtist = $('track-artist');
+  const albumArt = $('album-art');
+  const albumArtEmpty = $('album-art-empty');
+  const openLink = $('open-link');
+
+  // Speed
+  const speedControls = $('speed-controls');
+  const speedReadout = $('speed-val');
+  const speedNum = $('speed-num');
+  const resetBtn = $('reset-btn');
+  const speedSlider = $('speed-slider');
+  const presetBtns = document.querySelectorAll('.preset');
+  const memoryRadios = document.querySelectorAll('input[name="memory"]');
+  const memoryHint = $('memory-hint');
+
+  // Skipping
+  const autoSkipAdsCheckbox = $('auto-skip-ads');
+  const skipForm = $('skip-form');
+  const skipInput = $('skip-input');
+  const skipError = $('skip-error');
+  const skipChips = $('skip-tags-container');
+  const skipEmpty = $('skip-empty');
+
+  // Saved
+  const savedTitle = $('saved-title');
+  const savedList = $('saved-list');
+  const savedEmpty = $('saved-empty');
+  const savedClearBtn = $('saved-clear-btn');
+
+  // History
+  const recordHistoryCheckbox = $('record-history');
+  const historyCount = $('history-count');
+  const historyRange = $('history-range');
+  const historyCurrent = $('history-current');
+  const historyDownloads = $('history-downloads');
+  const historyDeleteBtn = $('history-delete-btn');
+
+  const MIN_SPEED = parseFloat(speedSlider.min);
+  const MAX_SPEED = parseFloat(speedSlider.max);
+
+  const MEMORY_HINTS = {
+    song: 'Each song plays at the speed you last set for it. Songs without one play at 1×.',
+    global: 'Every song plays at the same speed.',
+    off: 'The speed carries over to the next song but isn’t saved.'
+  };
+
+  const hasStorage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
 
   let activeTabId = null;
-  let pollInterval = null;
+  let currentSpeed = 1;
+  let draggingSlider = false;
+  let gotLiveSpeed = false;
   let skipList = [];
 
-  // Initialize
+  $('version').textContent = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest
+    ? `v${chrome.runtime.getManifest().version}`
+    : '';
+
+  placeScaleLabels();
+  updateSpeedUI(1);
   initTabs();
-  checkConnection();
-  loadSavedSettings();
+  initSpeedControls();
+  initSkipping();
+  loadSettings();
   initSavedSpeeds();
+  initHistory();
+  connect();
 
-  // 1. Tab Navigation Setup
+  // --------------------------------------------------------------------------
+  // Tabs
+  // --------------------------------------------------------------------------
   function initTabs() {
-    tabButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const targetTab = btn.getAttribute('data-tab');
-        
-        tabButtons.forEach(b => b.classList.remove('active'));
-        tabPanes.forEach(p => p.classList.remove('active'));
-        
-        btn.classList.add('active');
-        document.getElementById(targetTab).classList.add('active');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => {
+          t.classList.toggle('active', t === tab);
+          t.setAttribute('aria-selected', String(t === tab));
+        });
+        panes.forEach(p => p.classList.toggle('active', p.id === tab.dataset.tab));
       });
     });
+  }
 
-    // Add keydown listener to input for "Enter" key
-    skipInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        handleAddSkipFilter();
-      }
+  // --------------------------------------------------------------------------
+  // Talking to the YouTube Music tab
+  // --------------------------------------------------------------------------
+  function sendToTab(message, callback) {
+    if (!activeTabId) return;
+    chrome.tabs.sendMessage(activeTabId, message, (response) => {
+      // Read lastError so a missing content script doesn't log an uncaught error
+      const failed = Boolean(chrome.runtime.lastError) || !response;
+      if (callback) callback(failed ? null : response);
     });
-
-    skipAddBtn.addEventListener('click', handleAddSkipFilter);
   }
 
-  // 2. Load Saved Settings (from chrome.storage.local)
-  function loadSavedSettings() {
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get([
-        'preferredSpeed', 
-        'rememberSpeed', 
-        'rememberSpeedPerSong',
-        'autoSkipAds',
-        'skipList'
-      ], (data) => {
-        // A. Speed Preferences
-        const perSong = data.rememberSpeedPerSong !== false; // default to true
-        const globally = data.rememberSpeed === true;
-        rememberPerSongCheckbox.checked = perSong;
-        rememberGloballyCheckbox.checked = globally;
-
-        if (globally && data.preferredSpeed !== undefined) {
-          updateSpeedUI(data.preferredSpeed, false);
-        }
-
-        // B. Audio Enhancements
-        autoSkipAdsCheckbox.checked = data.autoSkipAds !== false; // default to true
-
-        // C. Skip list
-        skipList = data.skipList || [];
-        renderSkipTags();
-      });
-    }
-  }
-
-  // 3. Connect to YouTube Music Content Script
-  function checkConnection() {
+  function connect() {
     if (typeof chrome === 'undefined' || !chrome.tabs) {
-      updateStatusUI('disconnected');
+      showNotConnected();
       return;
     }
 
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const activeTab = tabs[0];
-      if (activeTab && activeTab.url && activeTab.url.includes('music.youtube.com')) {
-        activeTabId = activeTab.id;
-        updateStatusUI('connected');
-        
-        // Initial status pull
-        pullStatusFromContentScript();
-        
-        // Start polling for active track updates
-        startPolling();
+    chrome.tabs.query({ active: true, currentWindow: true }, (result) => {
+      const tab = result[0];
+      if (tab && tab.url && new URL(tab.url).hostname === 'music.youtube.com') {
+        activeTabId = tab.id;
+        pullStatus();
+        setInterval(pullStatus, 1000);
       } else {
-        updateStatusUI('disconnected');
-        trackTitle.textContent = 'Not on YouTube Music';
-        trackArtist.textContent = 'Please open music.youtube.com';
+        showNotConnected();
       }
     });
   }
 
-  function updateStatusUI(status) {
-    statusDot.className = 'status-indicator ' + status;
-    if (status === 'connected') {
-      statusDot.title = 'Connected to YouTube Music';
-    } else if (status === 'idle') {
-      statusDot.title = 'Connected but Player Idle';
-    } else {
-      statusDot.title = 'No active YouTube Music tab';
-    }
+  function showNotConnected() {
+    setTrack('Not on YouTube Music', 'Open it to change the speed.', '');
+    openLink.hidden = false;
+    setControlsEnabled(false);
   }
 
-  // 4. Polling Active Song Status
-  function pullStatusFromContentScript() {
-    if (!activeTabId) return;
-
-    chrome.tabs.sendMessage(activeTabId, { action: 'GET_STATUS' }, (response) => {
-      if (chrome.runtime.lastError || !response) {
-        updateStatusUI('idle');
+  function pullStatus() {
+    sendToTab({ action: 'GET_STATUS' }, (response) => {
+      if (!response) {
+        // Usually a tab that was open before the extension was installed or updated
+        setTrack('Reload YouTube Music', 'Reload this tab to connect.', '');
+        setControlsEnabled(false);
         return;
       }
 
-      updateStatusUI('connected');
-      
-      // Update Speed UI only after content script has finished loading the
-      // stored speed (speedReady=true). This prevents the popup from briefly
-      // showing 1.00x during the async chrome.storage read window.
-      if (response.speed && response.speedReady && !rememberGloballyCheckbox.checked) {
-        updateSpeedUI(response.speed, false);
+      setControlsEnabled(true);
+
+      // Wait for the content script to finish reading the stored speed so the
+      // popup doesn't flash 1.00× first. Don't fight the slider while it's held.
+      if (response.speedReady && !draggingSlider) {
+        gotLiveSpeed = true;
+        updateSpeedUI(response.speed);
       }
 
-      // Update Active Track Display
-      if (response.trackInfo) {
-        const info = response.trackInfo;
-        if (info.title && info.title !== 'No song playing') {
-          trackTitle.textContent = info.title;
-          trackArtist.textContent = info.artist || 'Unknown Artist';
-          if (info.artUrl) {
-            albumArt.src = info.artUrl;
-          }
-          
-          if (info.isPlaying) {
-            playingBars.classList.add('active');
-          } else {
-            playingBars.classList.remove('active');
-          }
-        } else {
-          trackTitle.textContent = 'No song playing';
-          trackArtist.textContent = 'Play a track on YT Music';
-          playingBars.classList.remove('active');
-        }
+      const info = response.trackInfo;
+      if (info && info.title !== 'No song playing') {
+        setTrack(info.title, info.artist, info.artUrl);
+      } else {
+        setTrack('Nothing playing', 'Play a song to set its speed.', '');
       }
     });
   }
 
-  function startPolling() {
-    if (pollInterval) clearInterval(pollInterval);
-    pollInterval = setInterval(pullStatusFromContentScript, 1000);
+  function setControlsEnabled(enabled) {
+    speedControls.classList.toggle('disabled', !enabled);
+    speedControls.inert = !enabled;
   }
 
-  // 5. Speed Adjustment Actions
-  speedSlider.addEventListener('input', (e) => {
-    const val = parseFloat(e.target.value);
-    updateSpeedUI(val, true);
-  });
-
-  presetBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const speed = parseFloat(btn.getAttribute('data-speed'));
-      updateSpeedUI(speed, true);
-    });
-  });
-
-  // 6. Settings Checkbox Handlers
-  rememberPerSongCheckbox.addEventListener('change', () => {
-    if (rememberPerSongCheckbox.checked) {
-      rememberGloballyCheckbox.checked = false;
-    }
-    saveSettings();
-  });
-
-  rememberGloballyCheckbox.addEventListener('change', () => {
-    if (rememberGloballyCheckbox.checked) {
-      rememberPerSongCheckbox.checked = false;
-    }
-    saveSettings();
-  });
-
-  // Audio Enhancements Checkbox Handlers
-  autoSkipAdsCheckbox.addEventListener('change', saveSettings);
-
-  function saveSettings() {
-    const perSong = rememberPerSongCheckbox.checked;
-    const globally = rememberGloballyCheckbox.checked;
-    const skipAds = autoSkipAdsCheckbox.checked;
-
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.set({
-        rememberSpeedPerSong: perSong,
-        rememberSpeed: globally,
-        autoSkipAds: skipAds
-      }, () => {
-        // Send settings update message to content script
-        if (activeTabId) {
-          chrome.tabs.sendMessage(activeTabId, {
-            action: 'SET_SETTINGS',
-            rememberSpeedPerSong: perSong,
-            rememberSpeedGlobally: globally,
-            autoSkipAds: skipAds
-          });
-        }
-      });
+  function setTrack(title, artist, artUrl) {
+    trackTitle.textContent = title;
+    trackTitle.title = title;
+    trackArtist.textContent = artist;
+    trackArtist.title = artist;
+    if (artUrl) {
+      if (albumArt.src !== artUrl) albumArt.src = artUrl;
+      albumArt.hidden = false;
+      albumArtEmpty.hidden = true;
+    } else {
+      albumArt.hidden = true;
+      albumArtEmpty.hidden = false;
     }
   }
 
-  // Update Speed Slider and Text Display
-  function updateSpeedUI(speed, notifyContentScript = false) {
-    const formattedSpeed = parseFloat(speed).toFixed(2);
-    speedVal.textContent = formattedSpeed;
-    speedSlider.value = formattedSpeed;
+  // --------------------------------------------------------------------------
+  // Speed
+  // --------------------------------------------------------------------------
+  function initSpeedControls() {
+    speedSlider.addEventListener('input', () => setSpeed(speedSlider.value));
+    speedSlider.addEventListener('pointerdown', () => { draggingSlider = true; });
+    speedSlider.addEventListener('pointerup', () => { draggingSlider = false; });
+    speedSlider.addEventListener('blur', () => { draggingSlider = false; });
 
     presetBtns.forEach(btn => {
-      const btnSpeed = parseFloat(btn.getAttribute('data-speed')).toFixed(2);
-      if (btnSpeed === formattedSpeed) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
+      btn.addEventListener('click', () => setSpeed(btn.dataset.speed));
+    });
+
+    resetBtn.addEventListener('click', () => setSpeed(1));
+
+    memoryRadios.forEach(radio => radio.addEventListener('change', saveSettings));
+  }
+
+  function setSpeed(speed) {
+    updateSpeedUI(speed);
+    sendToTab({ action: 'SET_SPEED', speed: currentSpeed });
+  }
+
+  function updateSpeedUI(speed) {
+    currentSpeed = Math.round(parseFloat(speed) * 100) / 100;
+    const text = currentSpeed.toFixed(2);
+    const changed = Math.abs(currentSpeed - 1) > 0.001;
+
+    speedNum.textContent = text;
+    speedReadout.classList.toggle('changed', changed);
+    resetBtn.hidden = !changed;
+
+    speedSlider.value = text;
+    speedSlider.style.setProperty('--fill', `${sliderFraction(currentSpeed) * 100}%`);
+
+    presetBtns.forEach(btn => {
+      btn.classList.toggle('active', Math.abs(parseFloat(btn.dataset.speed) - currentSpeed) < 0.001);
+    });
+  }
+
+  function sliderFraction(speed) {
+    return (Math.min(Math.max(speed, MIN_SPEED), MAX_SPEED) - MIN_SPEED) / (MAX_SPEED - MIN_SPEED);
+  }
+
+  // The thumb's centre travels from half a thumb in from each end, so the
+  // scale labels are placed on that same range
+  function placeScaleLabels() {
+    document.querySelectorAll('.scale span').forEach(label => {
+      const f = sliderFraction(parseFloat(label.dataset.at));
+      label.style.left = `calc(${f} * (100% - var(--thumb)) + var(--thumb) / 2)`;
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // Settings
+  // --------------------------------------------------------------------------
+  function loadSettings() {
+    if (!hasStorage) {
+      showMemoryHint();
+      return;
+    }
+
+    chrome.storage.local.get([
+      'preferredSpeed',
+      'rememberSpeed',
+      'rememberSpeedPerSong',
+      'autoSkipAds',
+      'skipList'
+    ], (data) => {
+      const perSong = data.rememberSpeedPerSong !== false;
+      const globally = !perSong && data.rememberSpeed === true;
+      const mode = perSong ? 'song' : globally ? 'global' : 'off';
+      memoryRadios.forEach(r => { r.checked = r.value === mode; });
+      showMemoryHint();
+
+      // Until the tab reports its speed, show the locked one if there is one
+      if (!gotLiveSpeed && globally && data.preferredSpeed !== undefined) {
+        updateSpeedUI(data.preferredSpeed);
       }
-    });
 
-    if (notifyContentScript && activeTabId) {
-      chrome.tabs.sendMessage(activeTabId, { 
-        action: 'SET_SPEED', 
-        speed: parseFloat(formattedSpeed) 
-      });
-    }
+      autoSkipAdsCheckbox.checked = data.autoSkipAds !== false;
+
+      skipList = data.skipList || [];
+      renderSkipList();
+    });
   }
 
-  // ==========================================================================
-  // 7. Auto-Skip Blocklist Manager
-  // ==========================================================================
-  function handleAddSkipFilter() {
-    const val = skipInput.value.trim();
-    if (!val) return;
+  function memoryMode() {
+    const checked = document.querySelector('input[name="memory"]:checked');
+    return checked ? checked.value : 'song';
+  }
 
-    if (skipList.some(item => item.toLowerCase() === val.toLowerCase())) {
-      showToast('Filter keyword already exists!');
+  function showMemoryHint() {
+    memoryHint.textContent = MEMORY_HINTS[memoryMode()];
+  }
+
+  function saveSettings() {
+    showMemoryHint();
+
+    const mode = memoryMode();
+    const settings = {
+      rememberSpeedPerSong: mode === 'song',
+      rememberSpeed: mode === 'global',
+      autoSkipAds: autoSkipAdsCheckbox.checked
+    };
+
+    // Switching to "All songs" keeps the speed that's playing now, rather
+    // than one stored the last time this mode was on
+    if (mode === 'global') settings.preferredSpeed = currentSpeed;
+
+    if (!hasStorage) return;
+    chrome.storage.local.set(settings, () => {
+      sendToTab({
+        action: 'SET_SETTINGS',
+        rememberSpeedPerSong: settings.rememberSpeedPerSong,
+        rememberSpeedGlobally: settings.rememberSpeed,
+        autoSkipAds: settings.autoSkipAds
+      });
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // Skipping
+  // --------------------------------------------------------------------------
+  function initSkipping() {
+    autoSkipAdsCheckbox.addEventListener('change', saveSettings);
+
+    skipForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      addSkipWord();
+    });
+
+    skipInput.addEventListener('input', () => { skipError.hidden = true; });
+  }
+
+  function addSkipWord() {
+    const word = skipInput.value.trim();
+    if (!word) return;
+
+    if (skipList.some(item => item.toLowerCase() === word.toLowerCase())) {
+      skipError.textContent = `“${word}” is already on the list.`;
+      skipError.hidden = false;
       return;
     }
 
-    skipList.push(val);
+    skipList.push(word);
     skipInput.value = '';
-
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.set({ skipList: skipList }, () => {
-        renderSkipTags();
-        showToast(`Filter added: "${val}"`);
-        notifyContentScriptOfSkipList();
-      });
-    } else {
-      renderSkipTags();
-    }
+    saveSkipList();
   }
 
-  function renderSkipTags() {
-    skipTagsContainer.innerHTML = '';
-    
-    if (skipList.length === 0) {
-      skipTagsContainer.innerHTML = `<span class="no-skips-msg">No skip filters active. Add filters above.</span>`;
-      return;
-    }
+  function removeSkipWord(word) {
+    skipList = skipList.filter(item => item !== word);
+    saveSkipList();
+  }
 
-    skipList.forEach((item, index) => {
-      const badge = document.createElement('span');
-      badge.className = 'skip-tag';
-      badge.textContent = item;
-
-      const removeBtn = document.createElement('span');
-      removeBtn.className = 'skip-tag-remove';
-      removeBtn.innerHTML = '&times;';
-      
-      removeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        removeSkipFilter(index);
-      });
-
-      badge.appendChild(removeBtn);
-      skipTagsContainer.appendChild(badge);
+  function saveSkipList() {
+    renderSkipList();
+    if (!hasStorage) return;
+    chrome.storage.local.set({ skipList }, () => {
+      sendToTab({ action: 'SET_SKIP_LIST', skipList });
     });
   }
 
-  function removeSkipFilter(index) {
-    const removedItem = skipList[index];
-    skipList.splice(index, 1);
+  function renderSkipList() {
+    skipEmpty.hidden = skipList.length > 0;
+    skipChips.replaceChildren(...skipList.map(word => {
+      const chip = document.createElement('li');
+      chip.className = 'chip';
 
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.set({ skipList: skipList }, () => {
-        renderSkipTags();
-        showToast(`Filter removed: "${removedItem}"`);
-        notifyContentScriptOfSkipList();
-      });
-    } else {
-      renderSkipTags();
-    }
+      const text = document.createElement('span');
+      text.className = 'chip-text';
+      text.textContent = word;
+      text.title = word;
+
+      const remove = document.createElement('button');
+      remove.className = 'remove-btn';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', `Stop skipping “${word}”`);
+      remove.addEventListener('click', () => removeSkipWord(word));
+
+      chip.append(text, remove);
+      return chip;
+    }));
   }
 
-  function notifyContentScriptOfSkipList() {
-    if (activeTabId) {
-      chrome.tabs.sendMessage(activeTabId, {
-        action: 'SET_SKIP_LIST',
-        skipList: skipList
-      });
-    }
-  }
-
-  // ==========================================================================
-  // 8. Saved Song Speeds
-  // ==========================================================================
+  // --------------------------------------------------------------------------
+  // Saved speeds
+  // --------------------------------------------------------------------------
   function initSavedSpeeds() {
-    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
+    confirmOnSecondClick(savedClearBtn, 'Click again to clear', () => {
+      chrome.storage.local.set({ songSpeeds: {} });
+    });
+
+    if (!hasStorage) {
+      renderSavedSpeeds({});
+      return;
+    }
 
     chrome.storage.local.get(['songSpeeds'], (data) => renderSavedSpeeds(data.songSpeeds || {}));
 
@@ -352,80 +379,198 @@ document.addEventListener('DOMContentLoaded', () => {
         renderSavedSpeeds(changes.songSpeeds.newValue || {});
       }
     });
+  }
 
-    savedClearBtn.addEventListener('click', handleClearSavedSpeeds);
-    savedClearBtn.addEventListener('blur', disarmClearButton);
+  // Keys are stored as "Title - Artist". Titles can contain " - " themselves,
+  // so split on the last one.
+  function splitSongKey(key) {
+    const at = key.lastIndexOf(' - ');
+    return at === -1 ? { title: key, artist: '' } : { title: key.slice(0, at), artist: key.slice(at + 3) };
   }
 
   function renderSavedSpeeds(songSpeeds) {
     const songs = Object.keys(songSpeeds).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-    savedTitle.textContent = songs.length ? `Saved song speeds (${songs.length})` : 'Saved song speeds';
+    savedTitle.textContent = 'Saved speeds';
+    if (songs.length) {
+      const count = document.createElement('span');
+      count.className = 'saved-count';
+      count.textContent = ` (${songs.length})`;
+      savedTitle.append(count);
+    }
     savedClearBtn.hidden = songs.length === 0;
     savedEmpty.hidden = songs.length > 0;
 
-    savedList.replaceChildren(...songs.map(song => {
+    savedList.replaceChildren(...songs.map(key => {
+      const { title, artist } = splitSongKey(key);
+
       const row = document.createElement('li');
       row.className = 'saved-row';
 
-      const name = document.createElement('span');
+      const name = document.createElement('div');
       name.className = 'saved-name';
-      name.textContent = song;
-      name.title = song;
+      name.title = key;
+      const titleEl = document.createElement('div');
+      titleEl.textContent = title;
+      name.append(titleEl);
+      if (artist) {
+        const artistEl = document.createElement('div');
+        artistEl.className = 'saved-artist';
+        artistEl.textContent = artist;
+        name.append(artistEl);
+      }
 
       const speed = document.createElement('span');
       speed.className = 'saved-speed';
-      speed.textContent = `${parseFloat(songSpeeds[song]).toFixed(2)}x`;
+      speed.textContent = `${parseFloat(songSpeeds[key]).toFixed(2)}×`;
 
-      const removeBtn = document.createElement('button');
-      removeBtn.className = 'saved-remove-btn';
-      removeBtn.textContent = '×';
-      removeBtn.title = 'Remove saved speed';
-      removeBtn.setAttribute('aria-label', `Remove saved speed for ${song}`);
-      removeBtn.addEventListener('click', () => removeSavedSpeed(song));
+      const remove = document.createElement('button');
+      remove.className = 'remove-btn';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', `Forget the speed for ${title}`);
+      remove.addEventListener('click', () => removeSavedSpeed(key));
 
-      row.append(name, speed, removeBtn);
+      row.append(name, speed, remove);
       return row;
     }));
   }
 
-  function removeSavedSpeed(song) {
+  function removeSavedSpeed(key) {
     // Re-read first so a speed saved since the last render isn't lost
     chrome.storage.local.get(['songSpeeds'], (data) => {
       const songSpeeds = data.songSpeeds || {};
-      delete songSpeeds[song];
-      chrome.storage.local.set({ songSpeeds: songSpeeds }, () => showToast('Saved speed removed'));
+      delete songSpeeds[key];
+      chrome.storage.local.set({ songSpeeds });
     });
   }
 
-  // Clearing can't be undone, so it takes a second click to confirm
-  function handleClearSavedSpeeds() {
-    if (!savedClearBtn.classList.contains('confirming')) {
-      savedClearBtn.classList.add('confirming');
-      savedClearBtn.textContent = 'Click again to clear';
+  // For buttons that delete things for good: the first click asks, the second
+  // does it, and moving on puts the button back
+  function confirmOnSecondClick(button, question, action) {
+    const label = button.textContent;
+    const disarm = () => {
+      button.classList.remove('confirming');
+      button.textContent = label;
+    };
+    button.addEventListener('blur', disarm);
+    button.addEventListener('click', () => {
+      if (!button.classList.contains('confirming')) {
+        button.classList.add('confirming');
+        button.textContent = question;
+        return;
+      }
+      disarm();
+      action();
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // Listening history (recorded by content/history.js)
+  // --------------------------------------------------------------------------
+  const HISTORY_FIELDS = [
+    'v', 'videoId', 'title', 'artist', 'album', 'byline', 'durationSec',
+    'startedAt', 'endedAt', 'listenedSec', 'wallSec', 'endPositionSec',
+    'endReason', 'pauses', 'seeks', 'speed', 'liked', 'source'
+  ];
+
+  function initHistory() {
+    if (!hasStorage) {
+      renderHistory([]);
       return;
     }
-    disarmClearButton();
-    chrome.storage.local.set({ songSpeeds: {} }, () => showToast('All saved speeds cleared'));
+
+    chrome.storage.local.get(['recordHistory'], (data) => {
+      recordHistoryCheckbox.checked = data.recordHistory !== false;
+    });
+    recordHistoryCheckbox.addEventListener('change', () => {
+      chrome.storage.local.set({ recordHistory: recordHistoryCheckbox.checked });
+    });
+
+    $('history-jsonl-btn').addEventListener('click', async () => {
+      download(toJsonLines(await readHistory()), 'jsonl', 'application/x-ndjson');
+    });
+    $('history-csv-btn').addEventListener('click', async () => {
+      download(toCsv(await readHistory()), 'csv', 'text/csv');
+    });
+    confirmOnSecondClick(historyDeleteBtn, 'Click again to delete', deleteHistory);
+
+    // A long history takes a moment to read, so only when it's looked at
+    const refresh = async () => renderHistory(await readHistory(), await readCurrentPlay());
+    document.querySelector('[data-tab="tab-history"]').addEventListener('click', refresh);
+    chrome.storage.onChanged.addListener((changes, area) => {
+      const changed = Object.keys(changes).some(key => /^history(Current)?:/.test(key));
+      if (area === 'local' && changed && $('tab-history').classList.contains('active')) refresh();
+    });
   }
 
-  function disarmClearButton() {
-    savedClearBtn.classList.remove('confirming');
-    savedClearBtn.textContent = 'Clear all';
+  // Finished plays, oldest first
+  async function readHistory() {
+    const all = await chrome.storage.local.get(null);
+    return Object.keys(all)
+      .filter(key => key.startsWith('history:'))
+      .flatMap(key => all[key])
+      .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
   }
 
-  // Show a toast message success popup
-  function showToast(message) {
-    toastMessage.textContent = message;
-    toastMessage.classList.remove('hidden');
-    
-    setTimeout(() => {
-      toastMessage.classList.add('hidden');
-    }, 2000);
+  // The play in progress, saved every 15 seconds or so. Not part of exports,
+  // since how it ends isn't known yet.
+  async function readCurrentPlay() {
+    const all = await chrome.storage.local.get(null);
+    return Object.keys(all)
+      .filter(key => key.startsWith('historyCurrent:'))
+      .map(key => all[key])
+      .sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt))[0];
   }
 
-  // Cleanup intervals on popup close
-  window.addEventListener('unload', () => {
-    if (pollInterval) clearInterval(pollInterval);
-  });
+  async function deleteHistory() {
+    const all = await chrome.storage.local.get(null);
+    await chrome.storage.local.remove(Object.keys(all).filter(key => /^history(Current)?:/.test(key)));
+  }
+
+  function renderHistory(plays, current) {
+    historyCurrent.hidden = !current;
+    if (current) {
+      historyCurrent.textContent = `In progress: “${current.title}”. It’s added when the next song starts.`;
+    }
+
+    const any = plays.length > 0;
+    historyCount.textContent = !any ? 'Listening history'
+      : plays.length === 1 ? '1 play' : `${plays.length.toLocaleString()} plays`;
+    historyDownloads.hidden = !any;
+    historyDeleteBtn.hidden = !any;
+
+    if (!any) {
+      historyRange.textContent = current ? 'No finished plays yet.'
+        : 'Nothing recorded yet. Play a song on YouTube Music to start.';
+      return;
+    }
+    const day = (play) => new Date(play.startedAt).toLocaleDateString(undefined, { dateStyle: 'medium' });
+    const first = day(plays[0]);
+    const last = day(plays[plays.length - 1]);
+    historyRange.textContent = first === last ? first : `${first} – ${last}`;
+  }
+
+  function toJsonLines(plays) {
+    return plays.map(play => JSON.stringify(play, HISTORY_FIELDS) + '\n').join('');
+  }
+
+  function toCsv(plays) {
+    const cell = (value) => {
+      const text = String(value ?? '');
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const rows = plays.map(play => HISTORY_FIELDS.map(field => cell(play[field])));
+    return [HISTORY_FIELDS, ...rows].map(row => row.join(',') + '\r\n').join('');
+  }
+
+  function download(text, extension, type) {
+    const now = new Date();
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map(n => String(n).padStart(2, '0')).join('-');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = `listening-history-${date}.${extension}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
 });
