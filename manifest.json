@@ -5,8 +5,7 @@
   "minimum_chrome_version": "112",
   "description": "Playback control for YouTube Music: set the speed, remember it per song, artist or playlist, and skip songs you don't want to hear.",
   "permissions": [
-    "storage",
-    "unlimitedStorage"
+    "storage"
   ],
   "host_permissions": [
     "*://music.youtube.com/*"
@@ -41,7 +40,6 @@
       ],
       "js": [
         "shared/speeds.js",
-        "content/history.js",
         "content/content.js"
       ],
       "css": [

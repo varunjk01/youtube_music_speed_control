@@ -11,11 +11,10 @@ All of this is kept in the extension's own storage (`chrome.storage.local`) on y
 - **Settings**, such as how speeds are remembered and whether pitch is kept.
 - **Saved speeds**, with the titles, artists and playlists they belong to, and the last speed used for all songs.
 - **Skip words** you add.
-- **Listening history**, only if you turn on **Record listening**. It's off by default. For each song played on YouTube Music it notes the title, artist, album, video ID, playlist ID, length, start and end time, how much was played, how it ended, pauses, seeks, speed, and whether you liked it.
 
 ## How it's used
 
-Only for the extension's own features: playing songs at your chosen speed, skipping songs you don't want to hear, and showing or exporting your listening history. It isn't used for advertising, analytics, or anything else.
+Only for the extension's own features: playing songs at your chosen speed, skipping songs you don't want to hear, and backing up your speeds, skip words and settings to a file when you ask. It isn't used for advertising, analytics, or anything else.
 
 ## Who it's shared with
 
@@ -27,7 +26,7 @@ Only on `music.youtube.com`. It reads the song that's playing from the page. It 
 
 ## Keeping and deleting data
 
-Data stays until you delete it. You can clear saved speeds in the **Saved** tab, remove skip words in the **Skipping** tab and delete the history in the **History** tab. Removing the extension deletes everything.
+Data stays until you delete it. You can clear saved speeds in the **Saved** tab and remove skip words in the **Skipping** tab. Removing the extension deletes everything.
 
 ## Limited Use
 

@@ -133,13 +133,9 @@
     if (video !== currentVideoElement) {
       if (currentVideoElement) {
         currentVideoElement.removeEventListener('ratechange', onRateChange);
-        currentVideoElement.removeEventListener('timeupdate', onTimeUpdate);
-        currentVideoElement.removeEventListener('pause', onPause);
       }
       if (video) {
         video.addEventListener('ratechange', onRateChange);
-        video.addEventListener('timeupdate', onTimeUpdate);
-        video.addEventListener('pause', onPause);
       }
       // NOTE: Do NOT call applySpeed() here directly — loadTrackSpeed (async)
       // will apply the correct speed once storage is read. Calling it here
@@ -200,7 +196,6 @@
 
     playingSongKey = songKey;
     playingArtists = readArtists(track);
-    ListeningHistory.songStarted(track, primaryArtist(track));
 
     // Trigger Auto-Skip blocklist check
     checkAutoSkipBlocklist(track);
@@ -209,19 +204,6 @@
     // (e.g. last track in the queue) this track still needs its speed, and
     // if it succeeded the next track's load simply replaces it.
     loadTrackSpeed(songKey);
-  }
-
-  // Listening history, see history.js
-  function onTimeUpdate(e) {
-    if (isAdActive()) {
-      ListeningHistory.adTick();
-    } else {
-      ListeningHistory.tick(e.target, targetSpeed, songChangePending);
-    }
-  }
-
-  function onPause() {
-    if (!isAdActive()) ListeningHistory.paused();
   }
 
   // Native playback rate change interceptor
@@ -292,7 +274,6 @@
       containsWord(track.title, keyword) || containsWord(track.artist, keyword));
 
     if (shouldSkip) {
-      ListeningHistory.blocked();
       skipTrack();
       return true;
     }
@@ -615,8 +596,20 @@
   // Radios that start from a song, playlist or artist also have a list ID, but
   // they're different every time
   function readPlaylistId() {
-    const id = ListeningHistory.askPage().source;
+    // On other pages the URL is about what's being browsed, not played
+    const params = new URLSearchParams(location.pathname === '/watch' ? location.search : '');
+    const id = params.get('list') || askPlayerForPlaylist();
     return /^RD(AM|EM)/.test(id) ? '' : id;
+  }
+
+  // Answered by page.js before dispatchEvent returns
+  function askPlayerForPlaylist() {
+    let id = '';
+    const onAnswer = (e) => { id = String(e.detail || ''); };
+    document.addEventListener('yt-speed-playlist-response', onAnswer);
+    document.dispatchEvent(new CustomEvent('yt-speed-playlist-request'));
+    document.removeEventListener('yt-speed-playlist-response', onAnswer);
+    return id;
   }
 
   // "Playing from ..." above the queue

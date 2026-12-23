@@ -1,5 +1,4 @@
-// Backup files: saved speeds, skip words and settings as JSON. The listening
-// history isn't included, it has downloads of its own.
+// Backup files: saved speeds, skip words and settings as JSON.
 var Backup = (() => {
   const TYPE = 'yt-music-speed-backup';
   const VERSION = 1;

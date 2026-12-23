@@ -53,7 +53,7 @@ test('an export brings everything back after the extension is reinstalled', asyn
     playlistSpeeds: { PL1: { speed: 2, name: 'Podcasts' } }, skipList: ['live', 'Artist X'],
     rememberSpeedPerSong: false, rememberSpeed: true, preferredSpeed: 1.25, keepPitch: false
   };
-  await setStorage(popup, { ...everything, 'history:2026-12': [], recordHistory: true });
+  await setStorage(popup, everything);
   await showSaved();
   const text = await exportText();
   assert.match(await popup.evaluate(() => window.exportName), /^yt-music-speed-backup-\d{4}-\d\d-\d\d\.json$/);

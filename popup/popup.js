@@ -47,18 +47,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const backupStatus = $('backup-status');
   const backupFile = $('backup-file');
 
-  // History
-  const recordHistoryCheckbox = $('record-history');
-  const historyCount = $('history-count');
-  const historyRange = $('history-range');
-  const historyCurrent = $('history-current');
-  const historyDownloads = $('history-downloads');
-  const historyDeleteBtn = $('history-delete-btn');
-
-  // Stats
-  const stats = $('stats');
-  const statsPeriods = document.querySelectorAll('input[name="stats-period"]');
-
   const MIN_SPEED = parseFloat(speedSlider.min);
   const MAX_SPEED = parseFloat(speedSlider.max);
 
@@ -90,7 +78,6 @@ document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
   initSavedSpeeds();
   initBackup();
-  initHistory();
   connect();
 
   // --------------------------------------------------------------------------
@@ -682,160 +669,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function plural(n, noun) {
     return `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;
-  }
-
-  // --------------------------------------------------------------------------
-  // Listening history (recorded by content/history.js)
-  // --------------------------------------------------------------------------
-  const HISTORY_FIELDS = [
-    'v', 'videoId', 'title', 'artist', 'album', 'byline', 'durationSec',
-    'startedAt', 'endedAt', 'listenedSec', 'wallSec', 'endPositionSec',
-    'endReason', 'pauses', 'seeks', 'speed', 'liked', 'source'
-  ];
-
-  function initHistory() {
-    if (!hasStorage) {
-      renderHistory([]);
-      return;
-    }
-
-    chrome.storage.local.get(['recordHistory'], (data) => {
-      recordHistoryCheckbox.checked = data.recordHistory === true;
-    });
-    recordHistoryCheckbox.addEventListener('change', () => {
-      chrome.storage.local.set({ recordHistory: recordHistoryCheckbox.checked });
-      refresh();
-    });
-
-    $('history-jsonl-btn').addEventListener('click', async () => {
-      download(toJsonLines(await readHistory()), `listening-history-${today()}.jsonl`, 'application/x-ndjson');
-    });
-    $('history-csv-btn').addEventListener('click', async () => {
-      download(toCsv(await readHistory()), `listening-history-${today()}.csv`, 'text/csv');
-    });
-    confirmOnSecondClick(historyDeleteBtn, 'Click again to delete', deleteHistory);
-    statsPeriods.forEach(radio => radio.addEventListener('change', async () => renderStats(await readHistory())));
-
-    // A long history takes a moment to read, so only when it's looked at
-    const refresh = async () => renderHistory(await readHistory(), await readCurrentPlay());
-    document.querySelector('[data-tab="tab-history"]').addEventListener('click', refresh);
-    chrome.storage.onChanged.addListener((changes, area) => {
-      const changed = Object.keys(changes).some(key => /^history(Current)?:/.test(key));
-      if (area === 'local' && changed && $('tab-history').classList.contains('active')) refresh();
-    });
-  }
-
-  // Finished plays, oldest first
-  async function readHistory() {
-    const all = await chrome.storage.local.get(null);
-    return Object.keys(all)
-      .filter(key => key.startsWith('history:'))
-      .flatMap(key => all[key])
-      .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
-  }
-
-  // The play in progress, saved every 15 seconds or so. Not part of exports,
-  // since how it ends isn't known yet.
-  async function readCurrentPlay() {
-    const all = await chrome.storage.local.get(null);
-    return Object.keys(all)
-      .filter(key => key.startsWith('historyCurrent:'))
-      .map(key => all[key])
-      .sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt))[0];
-  }
-
-  async function deleteHistory() {
-    const all = await chrome.storage.local.get(null);
-    await chrome.storage.local.remove(Object.keys(all).filter(key => /^history(Current)?:/.test(key)));
-  }
-
-  function renderHistory(plays, current) {
-    historyCurrent.hidden = !current;
-    if (current) {
-      historyCurrent.textContent = `In progress: “${current.title}”. It’s added when the next song starts.`;
-    }
-
-    const any = plays.length > 0;
-    historyCount.textContent = !any ? 'Listening history'
-      : plays.length === 1 ? '1 play' : `${plays.length.toLocaleString()} plays`;
-    historyDownloads.hidden = !any;
-    renderStats(plays);
-    historyDeleteBtn.hidden = !any;
-
-    if (!any) {
-      historyRange.textContent = current ? 'No finished plays yet.'
-        : recordHistoryCheckbox.checked ? 'Nothing recorded yet. Play a song on YouTube Music to start.'
-        : 'Nothing recorded yet. Turn on “Record listening” to start.';
-      return;
-    }
-    const day = (play) => new Date(play.startedAt).toLocaleDateString(undefined, { dateStyle: 'medium' });
-    const first = day(plays[0]);
-    const last = day(plays[plays.length - 1]);
-    historyRange.textContent = first === last ? first : `${first} – ${last}`;
-  }
-
-  // Worked out in stats.js
-  function renderStats(allPlays) {
-    stats.hidden = allPlays.length === 0;
-    if (stats.hidden) return;
-
-    const days = parseInt(document.querySelector('input[name="stats-period"]:checked').value, 10);
-    const since = Number.isNaN(days) ? 0 : Date.now() - days * 24 * 60 * 60 * 1000;
-    const plays = allPlays.filter(play => Date.parse(play.startedAt) >= since);
-    $('stats-empty').hidden = plays.length > 0;
-    $('stats-body').hidden = plays.length === 0;
-    if (plays.length === 0) return;
-
-    const { listenedSec, savedSec, songs, artists, skipped } = Stats.summarize(plays);
-    $('stats-listened').textContent = duration(listenedSec);
-    $('stats-saved').textContent = `about ${duration(savedSec)}`;
-    $('stats-saved-row').hidden = savedSec < 60;
-    renderTop($('stats-songs'), songs, n => plural(n, 'play'));
-    renderTop($('stats-artists'), artists.map(({ artist, value }) => ({ title: artist, value })), duration);
-    renderTop($('stats-skipped'), skipped, n => plural(n, 'skip'));
-  }
-
-  function renderTop(list, entries, format) {
-    list.parentElement.hidden = entries.length === 0;
-    list.replaceChildren(...entries.map(({ title, artist, value }) => {
-      const row = document.createElement('li');
-      const name = document.createElement('div');
-      name.className = 'saved-name';
-      name.title = artist ? `${title} - ${artist}` : title;
-      const titleEl = document.createElement('div');
-      titleEl.textContent = title;
-      name.append(titleEl);
-      if (artist) {
-        const artistEl = document.createElement('div');
-        artistEl.className = 'saved-detail';
-        artistEl.textContent = artist;
-        name.append(artistEl);
-      }
-      const valueEl = document.createElement('span');
-      valueEl.className = 'stats-value';
-      valueEl.textContent = format(value);
-      row.append(name, valueEl);
-      return row;
-    }));
-  }
-
-  function duration(seconds) {
-    const minutes = Math.round(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    return hours ? `${hours.toLocaleString()} h ${minutes % 60} min` : `${minutes} min`;
-  }
-
-  function toJsonLines(plays) {
-    return plays.map(play => JSON.stringify(play, HISTORY_FIELDS) + '\n').join('');
-  }
-
-  function toCsv(plays) {
-    const cell = (value) => {
-      const text = String(value ?? '');
-      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
-    const rows = plays.map(play => HISTORY_FIELDS.map(field => cell(play[field])));
-    return [HISTORY_FIELDS, ...rows].map(row => row.join(',') + '\r\n').join('');
   }
 
   // Local date as 2026-12-31, for file names

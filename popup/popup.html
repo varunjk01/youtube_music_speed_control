@@ -15,7 +15,6 @@
     <button class="tab active" role="tab" aria-selected="true" data-tab="tab-speed">Speed</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="tab-saved">Saved</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="tab-skipping">Skipping</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="tab-history">History</button>
   </nav>
 
   <main>
@@ -121,55 +120,10 @@
         <p class="empty" id="skip-empty">No songs or artists added.</p>
       </div>
     </section>
-
-    <!-- History -->
-    <section id="tab-history" class="pane" role="tabpanel">
-      <label class="toggle-row">
-        <span>
-          <span class="toggle-title">Record listening</span>
-          <span class="hint">Notes each song you play and how much of it you heard. It stays in this browser.</span>
-        </span>
-        <input type="checkbox" class="switch" id="record-history">
-      </label>
-
-      <div class="history">
-        <div class="section-head">
-          <h2 id="history-count">Listening history</h2>
-          <button class="text-btn" id="history-delete-btn" hidden>Delete history</button>
-        </div>
-        <p class="hint" id="history-range"></p>
-        <p class="hint" id="history-current" hidden></p>
-        <div class="btn-row" id="history-downloads" hidden>
-          <button class="btn" id="history-jsonl-btn">Download JSON Lines</button>
-          <button class="btn" id="history-csv-btn">Download CSV</button>
-        </div>
-      </div>
-
-      <div class="stats" id="stats" hidden>
-        <div class="section-head">
-          <h2>Stats</h2>
-          <div class="segmented" role="radiogroup" aria-label="Period">
-            <label><input type="radio" name="stats-period" value="30" checked><span>30 days</span></label>
-            <label><input type="radio" name="stats-period" value="all"><span>All time</span></label>
-          </div>
-        </div>
-        <p class="empty" id="stats-empty">Nothing played in the last 30 days.</p>
-        <div id="stats-body">
-          <dl class="stats-totals">
-            <div><dt>Time listened</dt><dd id="stats-listened"></dd></div>
-            <div id="stats-saved-row"><dt>Saved by playing faster</dt><dd id="stats-saved"></dd></div>
-          </dl>
-          <div><h3>Most played songs</h3><ol class="stats-list" id="stats-songs"></ol></div>
-          <div><h3>Most played artists</h3><ol class="stats-list" id="stats-artists"></ol></div>
-          <div><h3>Most skipped</h3><ol class="stats-list" id="stats-skipped"></ol></div>
-        </div>
-      </div>
-    </section>
   </main>
 
   <script src="../shared/speeds.js"></script>
   <script src="backup.js"></script>
-  <script src="stats.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Speed Controller for YouTube Music
 
-A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips songs you don't want to hear, and can record a listening history for you to export. Built with Manifest V3.
+A Chrome extension for [YouTube Music](https://music.youtube.com) that lets you change the playback speed and remembers it for each song. It also skips songs you don't want to hear. Built with Manifest V3.
 
 This extension isn't made by, affiliated with or endorsed by YouTube or Google. YouTube Music is a trademark of Google LLC.
 
@@ -36,16 +36,8 @@ Songs are matched by title and main artist (`Title - Artist`). Extra byline text
 - Only whole words count: "live" skips "Song (Live)" but not "Alive" or "Oliver".
 - A song whose title or artist contains one of them is skipped when it starts, including the song that's playing when you add the word.
 
-### Listening history
-- Off by default. Turn on **Record listening** in the **History** tab of the popup to start.
-- Records each song you play: how much of it you heard, how it ended, pauses, seeks, speed and whether you liked it. Ads aren't recorded.
-- The **History** tab downloads it all as JSON Lines or CSV, or deletes it.
-- The song that's playing is shown as in progress. It's added, and included in downloads, when the next one starts. If you close the tab partway through a song, it's added the next time you open YouTube Music.
-- **Stats** under it show the time you listened, about how much playing faster saved you, and your most played songs, artists and most skipped songs, for the last 30 days or all time. A skip is a song you left before halfway. Time saved is an estimate, because a play only records the speed it ended at.
-- What each field means is described in the [docs/listening-history.md](docs/listening-history.md#the-record).
-
 ### Backup
-- **Export** in the **Saved** tab puts your saved speeds, skip words and settings in one file. The listening history isn't part of it.
+- **Export** in the **Saved** tab puts your saved speeds, skip words and settings in one file.
 - **Import** adds a backup to what you have. If a song is in both, the backup's speed is used. It opens in a tab, because the popup can close when you choose a file.
 
 ---
@@ -63,18 +55,15 @@ youtube_music_speed_control/
 ├── shared/
 │   └── speeds.js               # Which saved speed a song plays at
 ├── content/
-│   ├── history.js              # Listening history recorder
-│   ├── page.js                 # Reads the video ID from YouTube Music's player
+│   ├── page.js                 # Reads the playlist ID from YouTube Music's player
 │   ├── content.js              # Core logic: speed control, song skipping
 │   └── content.css             # Injected styles for inline UI elements
-├── docs/                       # How the listening history works
 ├── store/                      # Chrome Web Store listing, privacy policy, screenshots
 ├── tests/                      # Browser tests, see Development
 └── popup/
     ├── popup.html              # Extension popup markup
     ├── backup.js               # Backup file format
-    ├── stats.js                # Stats from the listening history
-    ├── popup.js                # Popup logic: settings, polling, speed dispatch, history export
+    ├── popup.js                # Popup logic: settings, polling, speed dispatch
     └── popup.css               # Popup styles
 ```
 
@@ -110,9 +99,8 @@ The extension has these parts:
 | Layer | File | Responsibility |
 |-------|------|----------------|
 | **Content Script** | `content/content.js` | Watches the player bar and player state for changes (plus a light check every 2s in case YouTube Music replaces them), injects UI into the player bar, applies `video.playbackRate`, reads/writes `chrome.storage.local` |
-| **History recorder** | `content/history.js` | Told by `content.js` about song changes and playback; works out each play and stores it in `chrome.storage.local`, one key per month |
-| **Page script** | `content/page.js` | Runs in YouTube Music's own page to read the video ID from its player, which a content script can't reach |
-| **Popup** | `popup/popup.js` | Sends `chrome.tabs.sendMessage` to the content script to get status and dispatch speed changes; manages settings UI; builds the history downloads |
+| **Page script** | `content/page.js` | Runs in YouTube Music's own page to read the playlist ID from its player, which a content script can't reach |
+| **Popup** | `popup/popup.js` | Sends `chrome.tabs.sendMessage` to the content script to get status and dispatch speed changes; manages settings UI |
 
 **Per-song memory flow:**
 1. Song changes → content script builds a normalized `songKey` (`Title - Artist`)
@@ -139,12 +127,11 @@ To build the ZIP for the Chrome Web Store from the last commit, run `npm run pac
 
 ## Changelog
 
-### v1.4.0 — Artist speeds, shortcuts and stats
+### v1.4.0 — Artist speeds, shortcuts and backup
 - **Changed**: The extension is now called Speed Controller for YouTube Music.
 - **Removed**: The playlist search bar.
 - **Removed**: Skipping ads. Ads play normally, and still aren't treated as songs.
 - **Changed**: Needs Chrome 112 or newer.
-- **Added**: Stats from the listening history, in the **History** tab.
 - **Added**: Speeds for a whole artist, playlist or album, used by songs without a speed of their own.
 - **Added**: Change a saved speed right in the **Saved** tab, and search the list.
 - **Added**: Export and import of saved speeds, skip words and settings, in the **Saved** tab.
@@ -152,7 +139,6 @@ To build the ZIP for the Chrome Web Store from the last commit, run `npm run pac
 - **Changed**: Skip words match whole words only. Adding "live" used to skip "Alive" and "Oliver" too. If you relied on part of a word, add the full word instead.
 - **Added**: A **Keep original pitch** switch. It's on by default, which is how songs already played.
 - **Added**: Keyboard shortcuts for the speed: `Alt+↑`, `Alt+↓` and `Alt+0`.
-- **Added**: Listening history, with a **History** tab to download it as JSON Lines or CSV. Off by default.
 - **Changed**: Songs set to `1×` are no longer saved, since that's the speed they play at anyway. Ones saved earlier are removed.
 
 ### v1.3.1 — Cleaner interface
@@ -207,8 +193,7 @@ To build the ZIP for the Chrome Web Store from the last commit, run `npm run pac
 
 | Permission | Reason |
 |------------|--------|
-| `storage` | Persist playback speed preferences, blocklist and listening history |
-| `unlimitedStorage` | Let the listening history grow past the 10 MB limit |
+| `storage` | Persist playback speeds, skip words and settings |
 | `host_permissions: music.youtube.com` | Inject content script into YouTube Music pages only |
 
 No background service worker. No external network requests. All data stays local.
